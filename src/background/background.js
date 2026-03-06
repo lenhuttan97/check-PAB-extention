@@ -6,7 +6,7 @@ chrome.action.onClicked.addListener(async (tab) => {
   try {
     await chrome.scripting.executeScript({
       target: { tabId: tab.id },
-      files: ['src/utils/xlsx.full.min.js']
+      files: ['src/utils/xlsx-js-style.full.min.js']
     });
     
     await chrome.scripting.executeScript({
@@ -15,5 +15,18 @@ chrome.action.onClicked.addListener(async (tab) => {
     });
   } catch (error) {
     console.error('Error executing script:', error);
+  }
+});
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message.action === 'download') {
+    chrome.downloads.download({
+      url: message.url,
+      filename: message.filename
+    }, (downloadId) => {
+      if (chrome.runtime.lastError) {
+        console.error('Download error:', chrome.runtime.lastError);
+      }
+    });
   }
 });

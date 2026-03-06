@@ -1,24 +1,25 @@
 {
   "manifest_version": 3,
-  "name": "Check PAB Greenwich",
-  "version": "0.1.0",
-  "description": "Mô tả extension",
+  "name": "PAB Excel Exporter",
+  "version": "1.0",
+  "description": "Export PAB data to Excel",
   "permissions": [
     "storage",
     "activeTab",
-    "scripting"
+    "scripting",
+    "downloads"
   ],
   "host_permissions": [
     "<all_urls>"
   ],
   "web_accessible_resources": [
     {
-      "resources": ["src/utils/xlsx.full.min.js"],
+      "resources": ["src/utils/xlsx-js-style.full.min.js"],
       "matches": ["<all_urls>"]
     }
   ],
   "action": {
-    "default_title": "Export Student Data",
+    "default_title": "Export PAB to Excel",
     "default_icon": {
       "16": "assets/icon.png"
     }
