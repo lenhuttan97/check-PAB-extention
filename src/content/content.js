@@ -1,3 +1,4 @@
+(function() {
 const NAME_ID_REGEX = /(.*?)\s*\[(\d+)\]/;
 
 function extractPABHeader() {
@@ -5,7 +6,7 @@ function extractPABHeader() {
     const cohortDesc = document.querySelector('[title="Cohort description"]')?.innerText?.trim() || '';
     const boardDateLabel = document.querySelector('[aria-label="board date"]');
     const boardDate = boardDateLabel?.nextElementSibling?.innerText?.trim() || '';
-    
+
     return { pab_code: pabCode, cohort_description: cohortDesc, board_date: boardDate };
 }
 
@@ -15,45 +16,45 @@ function extractStudentInfo(studentContainer) {
     const nameIdMatch = nameIdText.match(NAME_ID_REGEX);
     const name = nameIdMatch?.[1]?.trim() || '';
     const studentId = nameIdMatch?.[2] || '';
-    
+
     const programme = studentContainer.querySelector('[aria-label="programme of study"]')?.innerText?.trim() || '';
     const stageInfo = studentContainer.querySelector('[aria-label="stage; entry year and cohort; mode; registration status; and holds"]')?.innerText?.trim() || '';
-    
+
     return { name, student_id: studentId, programme, stage_info: stageInfo };
 }
 
 function extractOutcomeClassification(outcomeDiv) {
     if (!outcomeDiv) return { outcome: null, classification: null };
-    
+
     const divs = Array.from(outcomeDiv.querySelectorAll(':scope > div'));
     let outcome = '', classification = '';
-    
+
     divs.forEach(div => {
         const text = div.innerText?.trim() || '';
         if (!text) return;
         if (/^[A-Z]/.test(text)) outcome = text;
         else if (/^\d/.test(text)) classification = text;
     });
-    
+
     if (classification === outcome) classification = '';
-    
+
     return { outcome: outcome || null, classification: classification || null };
 }
 
 function extractStageInfo(studentAsg) {
     if (!studentAsg) return { stage_credits: null, asg: null, dasg: null };
-    
+
     const creditsEl = studentAsg.querySelector('[aria-label="credit hours"]');
     const credits = creditsEl?.innerText?.trim() || '';
-    
+
     const asgEl = studentAsg.querySelector('[aria-label="normal ASG"]');
     const asgText = asgEl?.innerText?.trim() || '';
     const asg = asgText.replace(/^ASG\s*/i, '') || null;
-    
+
     const dasgEl = studentAsg.querySelector('[aria-label="discounted ASG"]');
     const dasgText = dasgEl?.innerText?.trim() || '';
     const dasg = dasgText.replace(/^DASG\s*/i, '') || null;
-    
+
     return { stage_credits: credits || null, asg, dasg };
 }
 
@@ -63,13 +64,13 @@ function extractCourseDetails(courseEl) {
     const level = courseEl.querySelector('[aria-label="level"]')?.innerText?.trim() || '';
     const credits = courseEl.querySelector('[aria-label="credit hours"]')?.innerText?.trim() || '';
     const partOfTerm = courseEl.querySelector('[aria-label="part of term"]')?.innerText?.trim() || '';
-    
+
     const gradesNotRolled = courseEl.classList.contains('gradesNotRolled');
-    
+
     const discountedSvg = courseEl.querySelector('[aria-label="module discounted"]');
     const discountedTitle = discountedSvg?.querySelector('title')?.innerText?.trim() || null;
     const discounted = discountedTitle || null;
-    
+
     const courseDetails = {
         code,
         term,
@@ -83,7 +84,7 @@ function extractCourseDetails(courseEl) {
         grade: null,
         assessments: []
     };
-    
+
     const crnGrid = courseEl.querySelector(':scope > .studentCrnGrid');
     if (crnGrid) {
         const cells = Array.from(crnGrid.querySelectorAll('.courseGridDiv'));
@@ -92,69 +93,97 @@ function extractCourseDetails(courseEl) {
             courseDetails.mark = cells[1]?.innerText?.trim() || '';
             courseDetails.grade = cells[2]?.innerText?.trim() || '';
         }
+    } else {
+        const noPabGrid = courseEl.querySelector(':scope > .noPabGrid');
+        if (noPabGrid) {
+            const cells = Array.from(noPabGrid.querySelectorAll('.courseGridDiv'));
+            if (cells.length >= 3) {
+                courseDetails.crn = cells[0]?.innerText?.trim() || '';
+                courseDetails.mark = cells[1]?.innerText?.trim() || '';
+                courseDetails.grade = cells[2]?.innerText?.trim() || '';
+            }
+        }
     }
-    
+
     const assessmentGrid = courseEl.querySelector('.currentStageAssessmentGridDiv');
     if (assessmentGrid) {
         const assessmentCells = Array.from(assessmentGrid.querySelectorAll('.courseGridDiv'));
-        
-        for (let i = 0; i < assessmentCells.length; i += 5) {
+
+        for (let i = 0; i < assessmentCells.length; i += 1) {
             const codeCell = assessmentCells[i]?.innerText?.trim() || '';
-            if (!codeCell.includes('/')) continue;
-            
+            if (!codeCell.includes('/')) {
+                continue;
+            }      
             courseDetails.assessments.push({
                 assessment_code: codeCell,
                 mark: assessmentCells[i + 1]?.innerText?.trim() || '',
-                gchg: assessmentCells[i + 2]?.innerText?.trim() || '',
-                grade: assessmentCells[i + 3]?.innerText?.trim() || '',
-                decision: assessmentCells[i + 4]?.innerText?.trim() || ''
+                gchg: assessmentCells[i + 2]?.innerText?.trim() || ''
             });
+            i += 2
+        }
+    } else {
+        const studentAssessmentGrid = courseEl.querySelector('.studentAssessmentGridDiv');
+        if (studentAssessmentGrid) {
+            const studentAssessmentCells = Array.from(studentAssessmentGrid.querySelectorAll('.courseGridDiv'));
+
+            for (let i = 0; i < studentAssessmentCells.length; i += 1) {
+                const codeCell = studentAssessmentCells[i]?.innerText?.trim() || '';
+                if (!codeCell.includes('/')) {
+                    continue;
+                }
+                courseDetails.assessments.push({
+                    assessment_code: codeCell,
+                    mark: studentAssessmentCells[i + 1]?.innerText?.trim() || '',
+                    gchg: studentAssessmentCells[i + 2]?.innerText?.trim() || ''
+                });
+                i += 2;
+            }
         }
     }
-    
+
     return courseDetails;
 }
 
 function extractAllData() {
     const header = extractPABHeader();
-    
+
     const studentSeparators = document.querySelectorAll('.studentSeparator');
     const totalStudents = studentSeparators.length;
-    
+
     const students = Array.from(studentSeparators).map(separator => {
         const studentContainer = separator.querySelector('.studentContainer');
         const studentInfo = extractStudentInfo(studentContainer);
-        
+
         const outcomeDiv = separator.querySelector('.outcomeClassifEndorseProfbody');
         const { outcome, classification } = extractOutcomeClassification(outcomeDiv);
-        
+
         const tables = Array.from(separator.querySelectorAll('.table'));
-        
+
         const stages = [];
         for (let i = 1; i < tables.length; i++) {
             const table = tables[i];
             const stageInfoEl = table.querySelector('[aria-label="stage"]');
-            
+
             if (!stageInfoEl) continue;
-            
+
             const stageNumEl = table.querySelector('.stageNum');
             const stageNumber = stageNumEl?.innerText?.trim() || '1';
-            
+
             const studentAsg = table.querySelector('.studentAsg');
             const stageData = extractStageInfo(studentAsg);
-            
+
             const courseContainer = table.querySelector('.courseDetailsContainer');
             const courseEls = courseContainer ? Array.from(courseContainer.querySelectorAll('[aria-label="course information"]')) : [];
-            
+
             const courses = courseEls.map(extractCourseDetails);
-            
+
             stages.push({
                 stage_number: stageNumber,
                 ...stageData,
                 courses
             });
         }
-        
+
         return {
             ...studentInfo,
             outcome,
@@ -162,7 +191,7 @@ function extractAllData() {
             stages
         };
     });
-    
+
     return {
         ...header,
         total_students: totalStudents,
@@ -211,10 +240,10 @@ function buildSchema(students) {
         const courseMap = stageCoursesMap[i] ?? {};
         const courses = Object.entries(courseMap)
             .sort(([a], [b]) => a.localeCompare(b))
-            .map(([code, data]) => ({ 
-                code, 
+            .map(([code, data]) => ({
+                code,
                 maxAssessments: data.maxAssessments,
-                assessments: data.assessments 
+                assessments: data.assessments
             }));
         stageSchema.push({ courses });
     }
@@ -503,7 +532,9 @@ function buildWorkbook(data) {
 
 function exportToExcel() {
     const data = extractAllData();
-    
+
+    console.log(data);
+
     if (data.students.length === 0) {
         alert('Không tìm thấy dữ liệu sinh viên');
         return;
@@ -525,5 +556,8 @@ function exportToExcel() {
         }
     });
 }
+
+window.exportToExcel = exportToExcel;
+})();
 
 exportToExcel();
