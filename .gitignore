@@ -1,8 +1,4 @@
-docs/REQUIREMENTS.md
 .DS_Store
-docs/index.html
-docs/field_extraction_guide.md
-docs/index-2.html
-docs/excel_mapping_guide.md
-docs/pab_X202500426_20260307.xlsx
 node_modules
+samples/
+.opencode

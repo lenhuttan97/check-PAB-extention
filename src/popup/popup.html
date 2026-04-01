@@ -3,41 +3,47 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Data Table Viewer</title>
-  
-  <!-- jQuery -->
-  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-  
-  <!-- DataTables CSS -->
-  <link rel="stylesheet" href="https://cdn.datatables.net/2.1.8/css/dataTables.dataTables.min.css">
-  
-  <!-- DataTables JS -->
-  <script src="https://cdn.datatables.net/2.1.8/js/dataTables.min.js"></script>
-  
-  <!-- SheetJS for Excel export -->
-  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <title>PAB Excel Exporter</title>
   
   <link rel="stylesheet" href="src/popup/popup.css">
 </head>
 <body>
   <div id="app">
-    <h1>Data Table Viewer</h1>
+    <h1>PAB Excel Exporter</h1>
+    
+    <div id="info-bar" class="info-bar hidden">
+      <div class="info-item">
+        <span class="info-label">PAB:</span>
+        <span id="info-pab">-</span>
+      </div>
+      <div class="info-item">
+        <span class="info-label">Cohort:</span>
+        <span id="info-cohort">-</span>
+      </div>
+      <div class="info-item">
+        <span class="info-label">Board:</span>
+        <span id="info-board">-</span>
+      </div>
+      <div class="info-item">
+        <span class="info-label">Students:</span>
+        <span id="info-count">-</span>
+      </div>
+    </div>
     
     <div class="toolbar">
+      <button id="btn-scrape" class="btn btn-secondary">Scrape Data</button>
       <button id="btn-refresh" class="btn">Làm mới</button>
       <button id="btn-export" class="btn btn-primary">Export Excel</button>
+      <button id="btn-clear" class="btn btn-danger">Xóa dữ liệu</button>
     </div>
     
-    <div id="table-container">
-      <table id="students-table" class="display" style="width:100%">
-        <thead></thead>
-        <tbody></tbody>
-      </table>
-    </div>
+    <div id="table-container"></div>
     
     <div id="no-data" class="hidden">
-      <p>Không có dữ liệu. Vui lòng truy cập trang web và chạy content script để thu thập dữ liệu.</p>
+      <p>Không có dữ liệu. Click "Scrape Data" để thu thập dữ liệu từ trang PAB.</p>
     </div>
+    
+    <div id="timestamp" class="timestamp"></div>
   </div>
   
   <script src="src/popup/popup.js"></script>

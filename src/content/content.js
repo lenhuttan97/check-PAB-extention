@@ -1,4 +1,5 @@
 (function() {
+let currentTabId = null;
 const NAME_ID_REGEX = /(.*?)\s*\[(\d+)\]/;
 
 function extractPABHeader() {
@@ -10,15 +11,17 @@ function extractPABHeader() {
     return { pab_code: pabCode, cohort_description: cohortDesc, board_date: boardDate };
 }
 
-function extractStudentInfo(studentContainer) {
-    const nameIdEl = studentContainer.querySelector('[aria-label="student name and id"]');
+function extractStudentInfo(separator) {
+    const studentContainer = separator.querySelector('.studentContainer');
+    const nameIdEl = studentContainer?.querySelector('[aria-label="student name and id"]');
     const nameIdText = nameIdEl?.innerText || '';
     const nameIdMatch = nameIdText.match(NAME_ID_REGEX);
     const name = nameIdMatch?.[1]?.trim() || '';
     const studentId = nameIdMatch?.[2] || '';
 
-    const programme = studentContainer.querySelector('[aria-label="programme of study"]')?.innerText?.trim() || '';
-    const stageInfo = studentContainer.querySelector('[aria-label="stage; entry year and cohort; mode; registration status; and holds"]')?.innerText?.trim() || '';
+    const studentDetails = separator.querySelector('.studentDetails');
+    const programme = studentDetails?.querySelector('[aria-label="programme of study"]')?.innerText?.trim() || '';
+    const stageInfo = studentDetails?.querySelector('[aria-label="stage; entry year and cohort; mode; registration status; and holds"]')?.innerText?.trim() || '';
 
     return { name, student_id: studentId, programme, stage_info: stageInfo };
 }
@@ -119,7 +122,7 @@ function extractCourseDetails(courseEl) {
                 mark: assessmentCells[i + 1]?.innerText?.trim() || '',
                 gchg: assessmentCells[i + 2]?.innerText?.trim() || ''
             });
-            i += 2
+            i += 2;
         }
     } else {
         const studentAssessmentGrid = courseEl.querySelector('.studentAssessmentGridDiv');
@@ -151,8 +154,7 @@ function extractAllData() {
     const totalStudents = studentSeparators.length;
 
     const students = Array.from(studentSeparators).map(separator => {
-        const studentContainer = separator.querySelector('.studentContainer');
-        const studentInfo = extractStudentInfo(studentContainer);
+        const studentInfo = extractStudentInfo(separator);
 
         const outcomeDiv = separator.querySelector('.outcomeClassifEndorseProfbody');
         const { outcome, classification } = extractOutcomeClassification(outcomeDiv);
@@ -530,14 +532,36 @@ function buildWorkbook(data) {
     return wb;
 }
 
+function saveDataToStorage() {
+    const data = extractAllData();
+    chrome.storage.local.set({ pabData: data }, () => {
+        if (chrome.runtime.lastError) {
+            console.error('Storage error:', chrome.runtime.lastError);
+        } else {
+            console.log('Data saved to storage:', data.total_students, 'students');
+        }
+    });
+    return data;
+}
+
+function clearStoredData() {
+    chrome.storage.local.remove('pabData', () => {
+        if (chrome.runtime.lastError) {
+            console.error('Clear storage error:', chrome.runtime.lastError);
+        } else {
+            console.log('Data cleared from storage');
+        }
+    });
+}
+
 function exportToExcel() {
     const data = extractAllData();
 
     console.log(data);
 
     if (data.students.length === 0) {
-        alert('Không tìm thấy dữ liệu sinh viên');
-        return;
+        console.log('Không tìm thấy dữ liệu sinh viên');
+        return { success: false, error: 'no_data' };
     }
 
     const fileName = buildFileName(data.pab_code, data.board_date);
@@ -553,11 +577,87 @@ function exportToExcel() {
     }, (response) => {
         if (chrome.runtime.lastError) {
             console.log('Error sending message:', chrome.runtime.lastError);
+        } else {
+            clearStoredData();
         }
     });
+
+    return { success: true, data, fileName };
 }
 
+window.saveDataToStorage = saveDataToStorage;
 window.exportToExcel = exportToExcel;
-})();
 
-exportToExcel();
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message.action === 'getTabId') {
+    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+      if (tabs[0]) {
+        currentTabId = tabs[0].id;
+        sendResponse({ tabId: tabs[0].id });
+      } else {
+        sendResponse({ tabId: null });
+      }
+    });
+    return true;
+  }
+
+  if (message.action === 'download') {
+    chrome.downloads.download({
+      url: message.url,
+      filename: message.filename,
+      saveAs: true
+    }, (downloadId) => {
+      if (chrome.runtime.lastError) {
+        console.error('Download error:', chrome.runtime.lastError);
+        sendResponse({ success: false, error: chrome.runtime.lastError.message });
+      } else {
+        console.log('Download started:', downloadId);
+        sendResponse({ success: true, downloadId });
+      }
+    });
+    return true;
+  }
+
+  if (message.action === 'scrapeData') {
+    const data = extractAllData();
+    chrome.storage.local.set({ pabData: data }, () => {
+      if (chrome.runtime.lastError) {
+        sendResponse({ success: false, error: chrome.runtime.lastError.message });
+      } else {
+        console.log('Data scraped:', data.total_students, 'students');
+        sendResponse({ success: true, data });
+      }
+    });
+    return true;
+  }
+
+  if (message.action === 'exportToExcel') {
+    const data = extractAllData();
+
+    if (data.students.length === 0) {
+      sendResponse({ success: false, error: 'no_data' });
+      return;
+    }
+
+    const fileName = buildFileName(data.pab_code, data.board_date);
+    const wb = buildWorkbook(data);
+
+    const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'base64', cellStyles: true });
+    const url = 'data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,' + wbout;
+
+    chrome.runtime.sendMessage({
+      action: 'download',
+      url: url,
+      filename: `${fileName}.xlsx`
+    }, (response) => {
+      if (chrome.runtime.lastError) {
+        sendResponse({ success: false, error: chrome.runtime.lastError.message });
+      } else {
+        clearStoredData();
+        sendResponse({ success: true, fileName });
+      }
+    });
+    return true;
+  }
+});
+})();
