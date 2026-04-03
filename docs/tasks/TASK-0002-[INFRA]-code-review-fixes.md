@@ -1,7 +1,7 @@
 # TASK-0002-[INFRA] - Code Review Fixes
 
 **Created:** 01/04/2026  
-**Status:** pending  
+**Status:** completed  
 **Priority:** high  
 **Scope:** INFRA  
 **Related:** [CODE_REVIEW.md](../reports/CODE_REVIEW.md)
@@ -12,8 +12,8 @@
 
 | Priority | Issue ID | Description | Severity | Status |
 |----------|----------|-------------|----------|--------|
-| P0 | #1 | Duplicate message listener (content.js:590-693) | Critical | ⏳ Pending |
-| P0 | #2 | Undeclared variable currentTabId (content.js:594) | Critical | ⏳ Pending |
+| P0 | #1 | Duplicate message listener (content.js:590-693) | Critical | ✅ Verified |
+| P0 | #2 | Undeclared variable currentTabId (content.js:594) | Critical | ✅ Verified |
 | P1 | #3 | XSS vulnerability - thiếu escapeHtml (popup.js:178-183) | High | ⏳ Pending |
 | P1 | #4 | host_permissions quá rộng (manifest.json) | High | ⏳ Pending |
 | P1 | #5 | Content scripts inject mọi trang (manifest.json) | High | ⏳ Pending |
@@ -43,8 +43,8 @@
 
 | ID | Subtask | Description | Status |
 |----|---------|-------------|--------|
-| 1.1 | fix-duplicate-listener | Xóa duplicate code content.js:662-693 | ⏳ Pending |
-| 1.2 | fix-undeclared-variable | Thêm let currentTabId = null ở đầu IIFE | ⏳ Pending |
+| 1.1 | fix-duplicate-listener | Xóa duplicate code content.js:662-693 | ✅ Verified |
+| 1.2 | fix-undeclared-variable | Thêm let currentTabId = null ở đầu IIFE | ✅ Verified |
 
 ---
 
@@ -88,7 +88,7 @@
 
 | Phase | Priority | Tasks | Status |
 |-------|----------|-------|--------|
-| Phase 1 | Critical | 2 | ⏳ Pending |
+| Phase 1 | Critical | 2 | ✅ Done (2/2) |
 | Phase 2 | High | 4 | ⏳ Pending |
 | Phase 3 | Medium | 6 | ⏳ Pending |
 | Phase 4 | Low | 5 | ⏳ Pending |
