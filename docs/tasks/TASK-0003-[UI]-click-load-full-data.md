@@ -215,8 +215,8 @@ console.log('[PAB Extension] Data loaded:', newCount, 'students');
 ## Status
 
 - [ ] Pending
-- [x] In Progress
-- [ ] Done
+- [ ] In Progress
+- [x] Done
 - [ ] Cancelled
 
 ---
@@ -224,6 +224,8 @@ console.log('[PAB Extension] Data loaded:', newCount, 'students');
 ## Implementation Notes
 
 - **Date**: 2026-04-04
+- **Commit**: `494b7f6` — `[feat] TASK-0003: add click load full data before scraping`
+- **Branch**: `task/TASK-0003-click-load-full-data`
 - **Changes**:
   1. `src/core/constants.js` — Added `LOAD_FULL_DATA_SELECTORS`, `LOAD_FULL_DATA_TIMEOUT`, `LOAD_FULL_DATA_POLL_INTERVAL`, `LOADING_INDICATORS`, `LOAD_FULL_DATA_DEBOUNCE_MS` constants and updated exports.
   2. `src/content/content.js` — Added load full data state variables (`loadFullDataInProgress`, `lastLoadFullDataClick`) and helper functions:
@@ -235,7 +237,8 @@ console.log('[PAB Extension] Data loaded:', newCount, 'students');
      - `clickLoadFullData()` — Main async function with debounce, visibility, enabled checks, click dispatch, and load verification.
   3. `scrapeData` message handler — Now calls `clickLoadFullData()` before extracting data, includes `loadFullData` result in response.
   4. `exportToExcel` message handler — Same pattern: calls `clickLoadFullData()` before extraction, includes result in response.
-- **Note**: Used `console.log`/`console.error` instead of `debugLog`/`debugError` since those functions don't exist in the codebase.
+  5. All logging uses `debugLog`/`debugError` helpers (consistent with TASK-0002).
+- **Conflict Resolution**: Rebased onto latest main (TASK-0002), resolved conflicts by keeping `debugLog`/`debugError` pattern from main branch.
 
 ---
 
