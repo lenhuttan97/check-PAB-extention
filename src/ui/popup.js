@@ -1,5 +1,5 @@
 // ============================================
-// UI/ POPUP - Main popup script
+// UI - Main popup script
 // ============================================
 
 // Escape HTML entities map
@@ -17,12 +17,17 @@ function escapeHtml(text) {
 }
 
 // Debug logging
+const DEBUG = true;
+function debugLog(...args) { if (DEBUG) console.log(...args); }
+function debugError(...args) { if (DEBUG) console.error(...args); }
+
+// Debug logging
 console.log('[PAB Popup] Popup script loaded');
 
 let currentData = null;
 
 document.addEventListener('DOMContentLoaded', () => {
-    console.log('[PAB Popup] DOM loaded');
+    debugLog('[PAB Popup] DOM loaded');
     
     // Debug: Check if elements exist
     const elements = {
@@ -33,7 +38,7 @@ document.addEventListener('DOMContentLoaded', () => {
         'btn-clear': document.getElementById('btn-clear'),
     };
     
-    console.log('[PAB Popup] Elements found:', Object.keys(elements).filter(k => elements[k]));
+    debugLog('[PAB Popup] Elements found:', Object.keys(elements).filter(k => elements[k]));
     
     // Load data when popup opens
     loadData();
@@ -48,36 +53,64 @@ document.addEventListener('DOMContentLoaded', () => {
     const btnScrape = document.getElementById('btn-scrape');
     if (btnScrape) {
         btnScrape.addEventListener('click', async () => {
-            console.log('[PAB Popup] Scrape button clicked');
+            debugLog('[PAB Popup] Scrape button clicked');
             
             const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-            console.log('[PAB Popup] Current active tab:', tab?.id, 'URL:', tab?.url);
+            debugLog('[PAB Popup] Current active tab:', tab?.id, 'URL:', tab?.url);
             
             if (!tab || !tab.id) {
                 return;
             }
             
-            // Inject scripts - use new paths
-            try {
-                await chrome.scripting.executeScript({
-                    target: { tabId: tab.id },
-                    files: ['src/utils/xlsx-js-style.full.min.js']
-                });
-                await chrome.scripting.executeScript({
-                    target: { tabId: tab.id },
-                    files: ['src/content/content.js']
-                });
-            } catch (error) {
-                console.log('[PAB Popup] Script injection error:', error.message);
+            // Try to send message to content script first
+            // If content script is not loaded yet, this will fail silently
+            let result = await sendMessageToTab(tab.id, { action: 'scrapeData' });
+            
+            // If no response (content script not loaded), inject it
+            if (!result) {
+                debugLog('[PAB Popup] Content script not loaded, injecting...');
+                await injectContentScript(tab.id);
+                
+                // Retry sending message after injection
+                result = await sendMessageToTab(tab.id, { action: 'scrapeData' });
             }
             
-            // Scrape
-            chrome.tabs.sendMessage(tab.id, { action: 'scrapeData' }, (result) => {
-                console.log('[PAB Popup] scrapeData result:', result);
-                
-                if (result && result.success) {
-                    console.log('[PAB Popup] Scrape successful, reloading data');
-                    loadData();
+            debugLog('[PAB Popup] scrapeData result:', result);
+            
+            if (result && result.success) {
+                debugLog('[PAB Popup] Scrape successful, reloading data');
+                loadData();
+            }
+        });
+    }
+    
+    // Helper: Send message to tab with error handling
+    function sendMessageToTab(tabId, message) {
+        return new Promise((resolve) => {
+            chrome.tabs.sendMessage(tabId, message, (response) => {
+                if (chrome.runtime.lastError) {
+                    debugLog('[PAB Popup] sendMessage error:', chrome.runtime.lastError.message);
+                    resolve(null);
+                } else {
+                    resolve(response);
+                }
+            });
+        });
+    }
+    
+    // Helper: Inject content script
+    function injectContentScript(tabId) {
+        return new Promise((resolve, reject) => {
+            chrome.scripting.executeScript({
+                target: { tabId },
+                files: ['src/utils/xlsx-js-style.full.min.js', 'src/content/content.js']
+            }, (results) => {
+                if (chrome.runtime.lastError) {
+                    debugError('[PAB Popup] Script injection error:', chrome.runtime.lastError.message);
+                    reject(chrome.runtime.lastError);
+                } else {
+                    debugLog('[PAB Popup] Script injected successfully');
+                    resolve(results);
                 }
             });
         });
@@ -136,25 +169,25 @@ function buildSimpleRows(students, schema) {
 }
 
 function renderTable(data) {
-    console.log('[PAB Popup] renderTable called with', data?.students?.length, 'students');
+    debugLog('[PAB Popup] renderTable called with', data?.students?.length, 'students');
     const container = document.getElementById('table-container');
     
     // Only show Student & Stages (simplified)
     let html = '<div id="sheet-content"></div>';
     container.innerHTML = html;
     
-    console.log('[PAB Popup] Rendering Student & Stages sheet');
+    debugLog('[PAB Popup] Rendering Student & Stages sheet');
     showSheet(data, 'student-stages');
     
     return data;
 }
 
 function showSheet(data, sheetType) {
-    console.log('[PAB Popup] showSheet called:', sheetType);
+    debugLog('[PAB Popup] showSheet called:', sheetType);
     const contentDiv = document.getElementById('sheet-content');
     
     if (!contentDiv) {
-        console.error('[PAB Popup] sheet-content div not found!');
+        debugError('[PAB Popup] sheet-content div not found!');
         return;
     }
     
@@ -173,7 +206,7 @@ function showSheet(data, sheetType) {
             tableHtml = '<p>Sheet không hợp lệ: ' + sheetType + '</p>';
     }
     
-    console.log('[PAB Popup] Generated HTML length:', tableHtml.length);
+    debugLog('[PAB Popup] Generated HTML length:', tableHtml.length);
     contentDiv.innerHTML = tableHtml;
 }
 
@@ -183,7 +216,7 @@ function generateStudentStagesSheet(data) {
     
     const students = data.students;
     if (!students || students.length === 0) {
-        return '<p>Không có dữ liệu</p>';
+        return '<p>No data available</p>';
     }
     
     // Calculate max stages
@@ -254,7 +287,7 @@ function generateStudentCoursesSheet(data) {
     
     const students = data.students;
     if (!students || students.length === 0) {
-        return '<p>Không có dữ liệu</p>';
+        return '<p>No data available</p>';
     }
     
     // Create simple schema from actual data
@@ -278,19 +311,19 @@ function generateStudentCoursesSheet(data) {
     
     // Header row 1: Course names
     for (let i = 0; i < sortedCourses.length; i++) {
-        html += `<th>${sortedCourses[i]}</th>`;
+        html += `<th>${escapeHtml(sortedCourses[i])}</th>`;
     }
     html += '</tr>';
     
     html += '<tr>';
     // Header row 2: Student field names
     ['Name', 'Student ID', 'Programme', 'Stage Info', 'Outcome', 'Classification'].forEach(label => {
-        html += `<th>${label}</th>`;
+        html += `<th>${escapeHtml(label)}</th>`;
     });
     
     // Header row 2: Course marks
     sortedCourses.forEach(course => {
-        html += `<th>${course} - Mark</th>`;
+        html += `<th>${escapeHtml(course)} - Mark</th>`;
     });
     html += '</tr></thead><tbody>';
     
@@ -332,7 +365,7 @@ function generateCombinedSheet(data) {
     
     const students = data.students;
     if (!students || students.length === 0) {
-        return '<p>Không có dữ liệu</p>';
+        return '<p>No data available</p>';
     }
     
     // Calculate max stages and create simple schema
@@ -393,14 +426,14 @@ function generateCombinedSheet(data) {
         stageSchema[i].courses.forEach(course => {
             stageWidth += course.assessments.length + 1;
         });
-        html += `<th colspan="${stageWidth}">STAGE ${i + 1}</th>`;
+        html += `<th colspan="${stageWidth}">STAGE ${escapeHtml(String(i + 1))}</th>`;
     }
     html += '</tr>';
     
     html += '<tr>';
     // Header row 2: Student field names
     ['Name', 'Student ID', 'Programme', 'Stage Info', 'Outcome', 'Classification'].forEach(label => {
-        html += `<th>${label}</th>`;
+        html += `<th>${escapeHtml(label)}</th>`;
     });
     
     // Header row 2: Stage and course field names
@@ -411,10 +444,10 @@ function generateCombinedSheet(data) {
         // Course fields
         stageSchema[i].courses.forEach(course => {
             // Total column
-            html += `<th>${course.code} - Total</th>`;
+            html += `<th>${escapeHtml(course.code)} - Total</th>`;
             // Assessment columns
             course.assessments.forEach((assessment, idx) => {
-                html += `<th>${course.code} - ${assessment.assessment_code || ''}</th>`;
+                html += `<th>${escapeHtml(course.code)} - ${assessment.assessment_code || ''}</th>`;
             });
         });
     }
@@ -476,7 +509,7 @@ function generateCombinedSheet(data) {
 // ============================================
 
 function loadData() {
-    console.log('[PAB Popup] loadData called');
+    debugLog('[PAB Popup] loadData called');
     
     // Check elements first
     const tableContainer = document.getElementById('table-container');
@@ -484,19 +517,19 @@ function loadData() {
     const infoBar = document.getElementById('info-bar');
     
     if (!tableContainer || !noDataDiv || !infoBar) {
-        console.error('[PAB Popup] Elements not found!');
+        debugError('[PAB Popup] Elements not found!');
         return;
     }
     
     chrome.storage.local.get(['pabData'], (result) => {
         const data = result.pabData;
-        console.log('[PAB Popup] loadData - data from storage:', data ? `${data.total_students} students` : 'no data');
+        debugLog('[PAB Popup] loadData - data from storage:', data ? `${data.total_students} students` : 'no data');
         
         if (!data || !data.students || data.students.length === 0) {
             tableContainer.innerHTML = '';
             noDataDiv.classList.remove('hidden');
             infoBar.classList.add('hidden');
-            console.log('[PAB Popup] No data found in storage');
+            debugLog('[PAB Popup] No data found in storage');
             return;
         }
         
@@ -515,7 +548,7 @@ function loadData() {
         if (timestamp) {
             timestamp.textContent = `Loaded: ${new Date().toLocaleTimeString('vi-VN')}`;
         }
-        console.log('[PAB Popup] Data loaded successfully, students:', data.total_students);
+        debugLog('[PAB Popup] Data loaded successfully, students:', data.total_students);
     });
 }
 
@@ -527,42 +560,68 @@ function clearData() {
         currentData = null;
         
         const timestamp = document.getElementById('timestamp');
-        timestamp.textContent = `Đã xóa dữ liệu`;
+        timestamp.textContent = 'Data cleared';
     });
 }
 
 function exportToExcel() {
-    console.log('[PAB Popup] exportToExcel called, currentData:', currentData ? 'exists' : 'null');
-    
-    if (!currentData || !currentData.students || currentData.students.length === 0) {
-        return;
-    }
+    // Note: This only checks if popup has loaded data before.
+    // The actual export extracts fresh data from the page via content script.
+    debugLog('[PAB Popup] exportToExcel called, currentData:', currentData ? 'exists' : 'null');
 
     chrome.tabs.query({ active: true, currentWindow: true }, async (tabs) => {
         const tab = tabs[0];
-        console.log('[PAB Popup] exportToExcel - tab:', tab?.id, 'URL:', tab?.url);
+        debugLog('[PAB Popup] exportToExcel - tab:', tab?.id, 'URL:', tab?.url);
         
         if (!tab || !tab.id) {
+            debugError('[PAB Popup] exportToExcel cancelled - no active tab');
             return;
         }
 
-        // Try to inject scripts if not loaded
-        try {
-            await chrome.scripting.executeScript({
-                target: { tabId: tab.id },
-                files: ['src/utils/xlsx-js-style.full.min.js']
+        // Helper function to send message (same as scrape)
+        const sendMessageToTab = (tabId, message) => {
+            return new Promise((resolve) => {
+                chrome.tabs.sendMessage(tabId, message, (response) => {
+                    if (chrome.runtime.lastError) {
+                        debugLog('[PAB Popup] sendMessage error:', chrome.runtime.lastError.message);
+                        resolve(null);
+                    } else {
+                        resolve(response);
+                    }
+                });
             });
-            await chrome.scripting.executeScript({
-                target: { tabId: tab.id },
-                files: ['src/content/content.js']
+        };
+        
+        // Helper function to inject content script (same as scrape)
+        const injectContentScript = (tabId) => {
+            return new Promise((resolve, reject) => {
+                chrome.scripting.executeScript({
+                    target: { tabId },
+                    files: ['src/utils/xlsx-js-style.full.min.js', 'src/content/content.js']
+                }, (results) => {
+                    if (chrome.runtime.lastError) {
+                        debugError('[PAB Popup] Script injection error:', chrome.runtime.lastError.message);
+                        reject(chrome.runtime.lastError);
+                    } else {
+                        debugLog('[PAB Popup] Script injected successfully');
+                        resolve(results);
+                    }
+                });
             });
-            console.log('[PAB Popup] Scripts injected for export');
-        } catch (error) {
-            console.log('[PAB Popup] Script injection error:', error.message);
-        }
+        };
 
-        chrome.tabs.sendMessage(tab.id, { action: 'exportToExcel' }, (result) => {
-            console.log('[PAB Popup] exportToExcel result:', result);
-        });
+        // Try to send message to content script first
+        let result = await sendMessageToTab(tab.id, { action: 'exportToExcel' });
+        
+        // If no response (content script not loaded), inject it
+        if (!result) {
+            debugLog('[PAB Popup] Content script not loaded, injecting...');
+            await injectContentScript(tab.id);
+            
+            // Retry sending message after injection
+            result = await sendMessageToTab(tab.id, { action: 'exportToExcel' });
+        }
+        
+        debugLog('[PAB Popup] exportToExcel result:', result);
     });
 }

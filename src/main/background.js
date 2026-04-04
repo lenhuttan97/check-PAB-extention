@@ -1,17 +1,19 @@
 // Background service worker - Main entry point
 // Handles extension lifecycle, tab tracking, and message routing
 
+const DEBUG = true;
+function debugLog(...args) { if (DEBUG) console.log(...args); }
+function debugError(...args) { if (DEBUG) console.error(...args); }
+
 // ============================================
 // EXTENSION LIFECYCLE
 // ============================================
 
-chrome.runtime.onInstalled.addListener(() => {
-    console.log('[PAB Background] PAB Excel Exporter installed');
-});
-
+// Note: onSuspend is NOT reliable - it may not fire before service worker termination.
+// This is a best-effort cleanup. For critical data, use chrome.storage.session instead.
 chrome.runtime.onSuspend.addListener(() => {
     chrome.storage.local.remove('pabData', () => {
-        console.log('[PAB Background] Data cleared on extension suspend');
+        debugLog('[PAB Background] Data cleared on extension suspend (best-effort)');
     });
 });
 
@@ -24,7 +26,7 @@ let currentTabId = null;
 // Clear data when PAB tab is closed
 chrome.tabs.onRemoved.addListener((tabId, removeInfo) => {
     if (tabId === currentTabId) {
-        console.log('[PAB Background] PAB tab closed, clearing storage');
+        debugLog('[PAB Background] PAB tab closed, clearing storage');
         chrome.storage.local.remove('pabData');
         currentTabId = null;
     }
@@ -33,14 +35,14 @@ chrome.tabs.onRemoved.addListener((tabId, removeInfo) => {
 // Track active tab
 chrome.tabs.onActivated.addListener(async (activeInfo) => {
     currentTabId = activeInfo.tabId;
-    console.log('[PAB Background] Tab activated:', currentTabId);
+    debugLog('[PAB Background] Tab activated:', currentTabId);
 });
 
 // Update on tab navigation
 chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
     if (changeInfo.status === 'complete' && tab.active) {
         currentTabId = tabId;
-        console.log('[PAB Background] Tab updated:', currentTabId);
+        debugLog('[PAB Background] Tab updated:', currentTabId);
     }
 });
 
@@ -52,7 +54,7 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
 // In MV3, we define the handler inline since modules aren't supported in service workers
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-    console.log('[PAB Background] Message received:', message.action);
+    debugLog('[PAB Background] Message received:', message.action);
     
     switch (message.action) {
         case 'getTabId':
@@ -82,10 +84,10 @@ function handleGetTabId(sendResponse) {
     chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
         if (tabs[0]) {
             currentTabId = tabs[0].id;
-            console.log('[PAB Background] getTabId returning:', tabs[0].id, 'URL:', tabs[0].url);
+            debugLog('[PAB Background] getTabId returning:', tabs[0].id, 'URL:', tabs[0].url);
             sendResponse({ tabId: tabs[0].id, url: tabs[0].url });
         } else {
-            console.log('[PAB Background] getTabId returning null - no active tab');
+            debugLog('[PAB Background] getTabId returning null - no active tab');
             sendResponse({ tabId: null });
         }
     });
@@ -95,17 +97,17 @@ function handleGetTabId(sendResponse) {
  * Handle download request
  */
 function handleDownload(message, sendResponse) {
-    console.log('[PAB Background] download action received, filename:', message.filename);
+    debugLog('[PAB Background] download action received, filename:', message.filename);
     chrome.downloads.download({
         url: message.url,
         filename: message.filename,
         saveAs: true
     }, (downloadId) => {
         if (chrome.runtime.lastError) {
-            console.error('[PAB Background] Download error:', chrome.runtime.lastError);
+            debugError('[PAB Background] Download error:', chrome.runtime.lastError);
             sendResponse({ success: false, error: chrome.runtime.lastError.message });
         } else {
-            console.log('[PAB Background] Download started, ID:', downloadId);
+            debugLog('[PAB Background] Download started, ID:', downloadId);
             sendResponse({ success: true, downloadId });
         }
     });
@@ -118,7 +120,7 @@ function handleForwardToContent(message, sendResponse) {
     if (currentTabId) {
         chrome.tabs.sendMessage(currentTabId, message, (response) => {
             if (chrome.runtime.lastError) {
-                console.error('[PAB Background] Tab message error:', chrome.runtime.lastError);
+                debugError('[PAB Background] Tab message error:', chrome.runtime.lastError);
                 sendResponse({ success: false, error: chrome.runtime.lastError.message });
             } else {
                 sendResponse(response);
@@ -148,7 +150,7 @@ chrome.action.onClicked.addListener(async (tab) => {
             files: ['src/content/content.js']
         });
     } catch (error) {
-        console.error('[PAB Background] Error executing script:', error);
+        debugError('[PAB Background] Error executing script:', error);
     }
 });
 
