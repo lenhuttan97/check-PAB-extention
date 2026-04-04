@@ -392,3 +392,194 @@ Nếu `XLSX` chưa load (CDN fail, script load order), sẽ throw `ReferenceErro
 | **Sớm** | Giới hạn permissions (#4, #5, #6), xóa dead code (#7) |
 | **Trước release** | Fix data leak (#9), input validation (#8), edge cases (#10, #12, #13) |
 | **Nice to have** | Icon sizes (#14), accessibility, code style (#16) |
+
+---
+
+## Additional Issues - Review April 2026 (Updated)
+
+### New Critical Issues Found
+
+### 19. Duplicate Download Handler
+
+**File:** `src/background/background.js:36-50` & `src/content/content.js:604-618`
+
+Both background.js and content.js implement the same download handler. This causes:
+- Duplicate code maintenance
+- Confusing architecture
+- The download actually happens in content.js, making background.js's handler unreachable
+
+```javascript
+// background.js:36-50 - This handler is never called
+if (message.action === 'download') {
+  chrome.downloads.download({...});
+}
+
+// content.js:604-618 - The actual handler that gets called
+if (message.action === 'download') {
+  chrome.downloads.download({...});
+}
+```
+
+**Fix:** Remove download handler from `background.js` (lines 36-50).
+
+---
+
+### 20. Missing Error Handling - Storage Operations
+
+**Files:** `content.js:537, 547-555`, `popup.js:397-438`
+
+Storage operations don't properly handle errors:
+
+```javascript
+// ❌ Current: No error handling
+chrome.storage.local.set({ pabData: data }, () => {
+  console.log('Data saved');
+});
+```
+
+**Fix:** Add error callbacks and logging:
+```javascript
+chrome.storage.local.set({ pabData: data }, (error) => {
+  if (error) {
+    console.error('Storage error:', error);
+  }
+});
+```
+
+---
+
+### New Warning Issues Found
+
+### 21. No Input Validation - DOM Queries
+
+**Files:** `content.js:6-9, 15-26`, etc.
+
+DOM queries use optional chaining but don't handle missing elements gracefully. The scraper will fail silently if page structure changes.
+
+```javascript
+// ❌ Returns empty values silently - hard to debug
+const pabCode = document.querySelector('[title="Cohort"]')?.innerText?.trim() || '';
+```
+
+**Fix:** Add validation and logging:
+```javascript
+function safeQuery(selector, parent = document) {
+  const el = parent.querySelector(selector);
+  if (!el) console.warn(`Element not found: ${selector}`);
+  return el;
+}
+```
+
+---
+
+### 22. Memory Leak - Event Listeners Not Cleaned Up
+
+**File:** `popup.js:68-75`
+
+Event listeners are added to dynamically created elements but never removed:
+
+```javascript
+// Each time renderTable() is called, new listeners are added
+container.querySelectorAll('.tab-btn').forEach(button => {
+  button.addEventListener('click', ...);
+});
+```
+
+**Fix:** Use event delegation on container, or cleanup before re-render.
+
+---
+
+### 23. Hardcoded Colors - No Design System
+
+**Files:** `content.js:285-286`, `popup.css:103`
+
+Colors are hardcoded throughout:
+
+```javascript
+const STAGE_COLORS = ['2E75B6', '1F6B4E', '7B3F9E', 'C55A11', '4BACC6'];
+```
+
+**Fix:** Create a centralized color constants file or use CSS custom properties.
+
+---
+
+### 24. No Loading States
+
+**Files:** `popup.js:440-457, 464-476`
+
+No user feedback during async operations:
+
+```javascript
+function exportToExcel() {
+  // No loading indicator shown to user
+  chrome.runtime.sendMessage(...);
+}
+```
+
+**Fix:** Add loading spinner/button state.
+
+---
+
+### 25. Unreachable Code - getTabId Handler in Content
+
+**File:** `content.js:592-602`
+
+`getTabId` handler in content.js is never used (background.js handles it):
+
+```javascript
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message.action === 'getTabId') {  // Never triggered
+    // ...
+  }
+});
+```
+
+**Fix:** Remove dead code.
+
+---
+
+## Issue Summary (All Issues)
+
+| ID | Severity | File | Description | Status |
+|----|----------|------|-------------|--------|
+| 1 | CRITICAL | content.js | Duplicate message listener (lines 662-693) | **FIXED** ✅ |
+| 2 | CRITICAL | content.js | Undeclared variable `currentTabId` | Pending |
+| 3 | HIGH | popup.js | XSS vulnerability - missing escapeHtml | Pending |
+| 4 | HIGH | manifest.json | host_permissions too broad | Pending |
+| 5 | HIGH | manifest.json | Content scripts inject on all URLs | Pending |
+| 6 | HIGH | manifest.json | web_accessible_resources exposed | Pending |
+| 7 | MEDIUM | popup.js | Dead/orphan code (lines 7-37) | Pending |
+| 8 | MEDIUM | content.js | buildFileName no input validation | Pending |
+| 9 | MEDIUM | content.js | console.log leaks sensitive data | Pending |
+| 10 | MEDIUM | content.js | Assessment extraction undefined access | Pending |
+| 11 | MEDIUM | background.js | onSuspend not reliable | Pending |
+| 12 | MEDIUM | content.js + background.js | Duplicate message handlers | **FIXED** ✅ |
+| 13 | MEDIUM | content.js | getCourseColLabels logic inconsistent | Pending |
+| 14 | LOW | manifest.json | Missing icon sizes | Pending |
+| 15 | LOW | manifest.json | Missing default_popup | Pending |
+| 16 | LOW | Multiple files | Mixed language comments | Pending |
+| 17 | LOW | popup.js | escapeHtml creates DOM elements | Pending |
+| 18 | LOW | content.js | No error handling for XLSX operations | Pending |
+| **19** | **CRITICAL** | **background.js** | **Duplicate download handler** | **FIXED** ✅ |
+| **20** | **CRITICAL** | **content.js + popup.js** | **Missing error handling - storage** | Pending |
+| **21** | **WARNING** | **content.js** | **No input validation - DOM queries** | Pending |
+| **22** | **WARNING** | **popup.js** | **Event listeners not cleaned up** | Pending |
+| **23** | **WARNING** | **content.js + popup.css** | **Hardcoded colors - no design system** | Pending |
+| **24** | **WARNING** | **popup.js** | **No loading states** | Pending |
+| **25** | **WARNING** | **content.js** | **Unreachable code - getTabId handler** | **FIXED** ✅ |
+
+---
+
+## Recommended Priority (Updated)
+
+| Priority | Issues | Action |
+|----------|--------|--------|
+| **CRITICAL** | #1, #2, #3, #19, #20 | Fix immediately |
+| **HIGH** | #4, #5, #6 | Fix before release |
+| **MEDIUM** | #7-#13 | Fix in next sprint |
+| **LOW** | #14-#18, #21-#25 | Nice to have |
+
+---
+
+**Document Updated:** 2026-04-02  
+**Reviewer:** AI Code Reviewer |
