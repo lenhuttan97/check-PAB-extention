@@ -6,6 +6,7 @@
 // ============================================
 
 let loadFullDataInProgress = false;
+let loadFullDataCompleted = false;
 let lastLoadFullDataClick = 0;
 
 function findLoadFullDataElement() {
@@ -94,6 +95,12 @@ function waitForDataLoad(initialCount, timeoutMs) {
 async function clickLoadFullData() {
     const prefix = '[PAB Content][LoadFullData]';
 
+    // If already completed in this session, skip
+    if (loadFullDataCompleted) {
+        debugLog(`${prefix} Already completed — skipping click`);
+        return { success: true, clicked: false, studentCountBefore: 0, studentCountAfter: 0, reason: 'already_completed' };
+    }
+
     const now = Date.now();
     if (now - lastLoadFullDataClick < 2000) {
         debugLog(`${prefix} Debounced — too soon since last click`);
@@ -116,6 +123,7 @@ async function clickLoadFullData() {
 
         if (!element) {
             debugLog(`${prefix} Load full data button not found — page may already show all students`);
+            loadFullDataCompleted = true;
             return { success: true, clicked: false, studentCountBefore, studentCountAfter: studentCountBefore, reason: 'not_found' };
         }
 
@@ -145,9 +153,11 @@ async function clickLoadFullData() {
 
         if (loadResult.studentCountAfter <= studentCountBefore) {
             debugLog(`${prefix} Student count did not increase — data may already be full`);
+            loadFullDataCompleted = true;
             return { success: true, clicked: true, ...loadResult, reason: 'no_change' };
         }
 
+        loadFullDataCompleted = true;
         return { success: true, clicked: true, ...loadResult };
 
     } catch (error) {

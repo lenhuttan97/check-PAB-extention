@@ -565,11 +565,9 @@ function clearData() {
 }
 
 function exportToExcel() {
-    // Note: This only checks if popup has loaded data before.
-    // The actual export extracts fresh data from the page via content script.
     debugLog('[PAB Popup] exportToExcel called, currentData:', currentData ? 'exists' : 'null');
 
-    chrome.tabs.query({ active: true, currentWindow: true }, async (tabs) => {
+    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
         const tab = tabs[0];
         debugLog('[PAB Popup] exportToExcel - tab:', tab?.id, 'URL:', tab?.url);
         
@@ -578,50 +576,14 @@ function exportToExcel() {
             return;
         }
 
-        // Helper function to send message (same as scrape)
-        const sendMessageToTab = (tabId, message) => {
-            return new Promise((resolve) => {
-                chrome.tabs.sendMessage(tabId, message, (response) => {
-                    if (chrome.runtime.lastError) {
-                        debugLog('[PAB Popup] sendMessage error:', chrome.runtime.lastError.message);
-                        resolve(null);
-                    } else {
-                        resolve(response);
-                    }
-                });
-            });
-        };
-        
-        // Helper function to inject content script (same as scrape)
-        const injectContentScript = (tabId) => {
-            return new Promise((resolve, reject) => {
-                chrome.scripting.executeScript({
-                    target: { tabId },
-                    files: ['src/utils/xlsx-js-style.full.min.js', 'src/content/content.js']
-                }, (results) => {
-                    if (chrome.runtime.lastError) {
-                        debugError('[PAB Popup] Script injection error:', chrome.runtime.lastError.message);
-                        reject(chrome.runtime.lastError);
-                    } else {
-                        debugLog('[PAB Popup] Script injected successfully');
-                        resolve(results);
-                    }
-                });
-            });
-        };
-
-        // Try to send message to content script first
-        let result = await sendMessageToTab(tab.id, { action: 'exportToExcel' });
-        
-        // If no response (content script not loaded), inject it
-        if (!result) {
-            debugLog('[PAB Popup] Content script not loaded, injecting...');
-            await injectContentScript(tab.id);
-            
-            // Retry sending message after injection
-            result = await sendMessageToTab(tab.id, { action: 'exportToExcel' });
-        }
-        
-        debugLog('[PAB Popup] exportToExcel result:', result);
+        // Content scripts are already loaded by manifest.json on *.ac.uk pages
+        // Just send the message — no injection needed
+        chrome.tabs.sendMessage(tab.id, { action: 'exportToExcel' }, (response) => {
+            if (chrome.runtime.lastError) {
+                debugError('[PAB Popup] exportToExcel error:', chrome.runtime.lastError.message);
+            } else {
+                debugLog('[PAB Popup] exportToExcel result:', response);
+            }
+        });
     });
 }
