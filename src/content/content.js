@@ -604,35 +604,6 @@ window.saveDataToStorage = saveDataToStorage;
 window.exportToExcel = exportToExcel;
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (message.action === 'getTabId') {
-    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-      if (tabs[0]) {
-        currentTabId = tabs[0].id;
-        sendResponse({ tabId: tabs[0].id });
-      } else {
-        sendResponse({ tabId: null });
-      }
-    });
-    return true;
-  }
-
-  if (message.action === 'download') {
-    chrome.downloads.download({
-      url: message.url,
-      filename: message.filename,
-      saveAs: true
-    }, (downloadId) => {
-      if (chrome.runtime.lastError) {
-        console.error('Download error:', chrome.runtime.lastError);
-        sendResponse({ success: false, error: chrome.runtime.lastError.message });
-      } else {
-        console.log('Download started:', downloadId);
-        sendResponse({ success: true, downloadId });
-      }
-    });
-    return true;
-  }
-
   if (message.action === 'scrapeData') {
     const data = extractAllData();
     chrome.storage.local.set({ pabData: data }, () => {

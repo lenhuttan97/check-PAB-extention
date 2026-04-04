@@ -77,6 +77,16 @@ h1 {
   background: #1976D2;
 }
 
+.btn-danger {
+  background: #f44336;
+  color: white;
+  border-color: #f44336;
+}
+
+.btn-danger:hover {
+  background: #d32f2f;
+}
+
 #table-container {
   overflow-x: auto;
   max-height: 500px;

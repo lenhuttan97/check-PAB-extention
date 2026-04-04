@@ -1,3 +1,7 @@
+// ============================================
+// UI/ POPUP - Main popup script
+// ============================================
+
 // Escape HTML entities map
 const HTML_ESCAPE_MAP = {
     '&': '&amp;',
@@ -31,16 +35,16 @@ document.addEventListener('DOMContentLoaded', () => {
     
     console.log('[PAB Popup] Elements found:', Object.keys(elements).filter(k => elements[k]));
     
-    // Gọi loadData lần đầu khi mở popup
+    // Load data when popup opens
     loadData();
     
-    // Nút export
+    // Export button
     const btnExport = document.getElementById('btn-export');
     if (btnExport) {
         btnExport.addEventListener('click', exportToExcel);
     }
     
-    // Nút scrape
+    // Scrape button
     const btnScrape = document.getElementById('btn-scrape');
     if (btnScrape) {
         btnScrape.addEventListener('click', async () => {
@@ -53,7 +57,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
             
-            // Inject scripts
+            // Inject scripts - use new paths
             try {
                 await chrome.scripting.executeScript({
                     target: { tabId: tab.id },
@@ -79,12 +83,16 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
     
-    // Nút clear
+    // Clear button
     const btnClear = document.getElementById('btn-clear');
     if (btnClear) {
         btnClear.addEventListener('click', clearData);
     }
 });
+
+// ============================================
+// DATA RENDERING
+// ============================================
 
 function buildSimpleRows(students, schema) {
     const rows = [];
@@ -131,7 +139,7 @@ function renderTable(data) {
     console.log('[PAB Popup] renderTable called with', data?.students?.length, 'students');
     const container = document.getElementById('table-container');
     
-    // Chỉ hiển thị Student & Stages (đơn giản hóa)
+    // Only show Student & Stages (simplified)
     let html = '<div id="sheet-content"></div>';
     container.innerHTML = html;
     
@@ -170,15 +178,15 @@ function showSheet(data, sheetType) {
 }
 
 function generateStudentStagesSheet(data) {
-    // Tương tự như sheet "Student & Stages" trong file export thực tế
-    // Có thông tin sinh viên + giai đoạn (không có môn học)
+    // Similar to "Student & Stages" sheet in export
+    // Has student info + stages (no courses)
     
     const students = data.students;
     if (!students || students.length === 0) {
         return '<p>Không có dữ liệu</p>';
     }
     
-    // Tính số giai đoạn tối đa
+    // Calculate max stages
     let maxStages = 0;
     students.forEach(student => {
         if (student.stages && student.stages.length > maxStages) {
@@ -190,33 +198,33 @@ function generateStudentStagesSheet(data) {
     html += '<thead><tr>';
     html += '<th rowspan="2">STUDENT INFORMATION</th>';
     
-    // Header row 1: Tên các trường sinh viên
+    // Header row 1: Student fields
     html += '<th></th><th></th><th></th><th></th><th></th><th></th>';
     
-    // Header row 1: Tên các giai đoạn
+    // Header row 1: Stage names
     for (let i = 0; i < maxStages; i++) {
         html += `<th colspan="4">STAGE ${i + 1}</th>`;
     }
     html += '</tr>';
     
     html += '<tr>';
-    // Header row 2: Tên các trường sinh viên
+    // Header row 2: Student field names
     ['Name', 'Student ID', 'Programme', 'Stage Info', 'Outcome', 'Classification'].forEach(label => {
         html += `<th>${label}</th>`;
     });
     
-    // Header row 2: Tên các trường giai đoạn
+    // Header row 2: Stage field names
     for (let i = 0; i < maxStages; i++) {
         html += '<th>Stage #</th><th>Credits</th><th>ASG</th><th>DASG</th>';
     }
     html += '</tr></thead><tbody>';
     
-    // Dữ liệu
+    // Data rows
     students.forEach((student, rowIndex) => {
         const bgColor = rowIndex % 2 === 0 ? '#FFFFFF' : '#F5F7FA';
         html += `<tr style="background-color: ${bgColor}">`;
         
-        // Thông tin sinh viên (dùng escapeHtml để tránh XSS)
+        // Student info (use escapeHtml to prevent XSS)
         html += `<td>${escapeHtml(student.name || '')}</td>`;
         html += `<td>${escapeHtml(student.student_id || '')}</td>`;
         html += `<td>${escapeHtml(student.programme || '')}</td>`;
@@ -224,7 +232,7 @@ function generateStudentStagesSheet(data) {
         html += `<td>${escapeHtml(student.outcome || '')}</td>`;
         html += `<td>${escapeHtml(student.classification || '')}</td>`;
         
-        // Thông tin giai đoạn
+        // Stage info
         for (let i = 0; i < maxStages; i++) {
             const stage = student.stages && student.stages[i] ? student.stages[i] : {};
             html += `<td>${escapeHtml(stage.stage_number || '')}</td>`;
@@ -241,16 +249,15 @@ function generateStudentStagesSheet(data) {
 }
 
 function generateStudentCoursesSheet(data) {
-    // Tương tự như sheet "Student & Courses" trong file export thực tế
-    // Chỉ có thông tin sinh viên + môn học (không có thông tin giai đoạn)
+    // Similar to "Student & Courses" sheet in export
+    // Only student info + courses (no stage info)
     
     const students = data.students;
     if (!students || students.length === 0) {
         return '<p>Không có dữ liệu</p>';
     }
     
-    // Tạo schema đơn giản cho popup (không phức tạp như trong content.js)
-    // Chúng ta sẽ tạo một schema đơn giản dựa trên dữ liệu thực tế
+    // Create simple schema from actual data
     let allCourses = new Set();
     students.forEach(student => {
         (student.stages || []).forEach(stage => {
@@ -266,33 +273,33 @@ function generateStudentCoursesSheet(data) {
     html += '<thead><tr>';
     html += '<th rowspan="2">STUDENT INFORMATION</th>';
     
-    // Header row 1: Tên các trường sinh viên
+    // Header row 1: Student fields
     html += '<th></th><th></th><th></th><th></th><th></th><th></th>';
     
-    // Header row 1: Tên các môn học
+    // Header row 1: Course names
     for (let i = 0; i < sortedCourses.length; i++) {
         html += `<th>${sortedCourses[i]}</th>`;
     }
     html += '</tr>';
     
     html += '<tr>';
-    // Header row 2: Tên các trường sinh viên
+    // Header row 2: Student field names
     ['Name', 'Student ID', 'Programme', 'Stage Info', 'Outcome', 'Classification'].forEach(label => {
         html += `<th>${label}</th>`;
     });
     
-    // Header row 2: Điểm môn học
+    // Header row 2: Course marks
     sortedCourses.forEach(course => {
         html += `<th>${course} - Mark</th>`;
     });
     html += '</tr></thead><tbody>';
     
-    // Dữ liệu
+    // Data rows
     students.forEach((student, rowIndex) => {
         const bgColor = rowIndex % 2 === 0 ? '#FFFFFF' : '#F5F7FA';
         html += `<tr style="background-color: ${bgColor}">`;
         
-        // Thông tin sinh viên
+        // Student info
         html += `<td>${escapeHtml(student.name || '')}</td>`;
         html += `<td>${escapeHtml(student.student_id || '')}</td>`;
         html += `<td>${escapeHtml(student.programme || '')}</td>`;
@@ -300,7 +307,7 @@ function generateStudentCoursesSheet(data) {
         html += `<td>${escapeHtml(student.outcome || '')}</td>`;
         html += `<td>${escapeHtml(student.classification || '')}</td>`;
         
-        // Điểm môn học - tạo map course code -> mark
+        // Course marks - create map course code -> mark
         const courseMarks = {};
         (student.stages || []).forEach(stage => {
             (stage.courses || []).forEach(course => {
@@ -320,15 +327,15 @@ function generateStudentCoursesSheet(data) {
 }
 
 function generateCombinedSheet(data) {
-    // Tương tự như sheet "Combined" trong file export thực tế
-    // Có cả thông tin giai đoạn và môn học
+    // Similar to "Combined" sheet in export
+    // Has both stage info and course info
     
     const students = data.students;
     if (!students || students.length === 0) {
         return '<p>Không có dữ liệu</p>';
     }
     
-    // Tính số giai đoạn tối đa và tạo schema đơn giản
+    // Calculate max stages and create simple schema
     let maxStages = 0;
     const stageCoursesMap = {}; // stageIdx -> {courseCode -> {assessments}}
     
@@ -359,7 +366,7 @@ function generateCombinedSheet(data) {
         });
     });
     
-    // Tạo cấu trúc schema đơn giản
+    // Create simple schema structure
     const stageSchema = [];
     for (let i = 0; i < maxStages; i++) {
         const courseMap = stageCoursesMap[i] || {};
@@ -376,32 +383,32 @@ function generateCombinedSheet(data) {
     html += '<thead><tr>';
     html += '<th rowspan="2">STUDENT INFORMATION</th>';
     
-    // Header row 1: Tên các trường sinh viên
+    // Header row 1: Student fields
     html += '<th></th><th></th><th></th><th></th><th></th><th></th>';
     
-    // Header row 1: Tên các giai đoạn
+    // Header row 1: Stage names
     for (let i = 0; i < maxStages; i++) {
-        // Tính tổng số cột cho giai đoạn này (4 trường meta + tổng số cột môn học)
-        let stageWidth = 4; // Stage #, Credits, ASG, DASG
+        // Calculate total columns for this stage (4 meta + course columns)
+        let stageWidth = 4;
         stageSchema[i].courses.forEach(course => {
-            stageWidth += course.assessments.length + 1; // +1 cho Total
+            stageWidth += course.assessments.length + 1;
         });
         html += `<th colspan="${stageWidth}">STAGE ${i + 1}</th>`;
     }
     html += '</tr>';
     
     html += '<tr>';
-    // Header row 2: Tên các trường sinh viên
+    // Header row 2: Student field names
     ['Name', 'Student ID', 'Programme', 'Stage Info', 'Outcome', 'Classification'].forEach(label => {
         html += `<th>${label}</th>`;
     });
     
-    // Header row 2: Tên các trường giai đoạn và môn học
+    // Header row 2: Stage and course field names
     for (let i = 0; i < maxStages; i++) {
-        // Trường meta: Stage #, Credits, ASG, DASG
+        // Meta fields: Stage #, Credits, ASG, DASG
         html += '<th>Stage #</th><th>Credits</th><th>ASG</th><th>DASG</th>';
         
-        // Trường môn học
+        // Course fields
         stageSchema[i].courses.forEach(course => {
             // Total column
             html += `<th>${course.code} - Total</th>`;
@@ -413,12 +420,12 @@ function generateCombinedSheet(data) {
     }
     html += '</tr></thead><tbody>';
     
-    // Dữ liệu
+    // Data rows
     students.forEach((student, rowIndex) => {
         const bgColor = rowIndex % 2 === 0 ? '#FFFFFF' : '#F5F7FA';
         html += `<tr style="background-color: ${bgColor}">`;
         
-        // Thông tin sinh viên
+        // Student info
         html += `<td>${escapeHtml(student.name || '')}</td>`;
         html += `<td>${escapeHtml(student.student_id || '')}</td>`;
         html += `<td>${escapeHtml(student.programme || '')}</td>`;
@@ -426,17 +433,17 @@ function generateCombinedSheet(data) {
         html += `<td>${escapeHtml(student.outcome || '')}</td>`;
         html += `<td>${escapeHtml(student.classification || '')}</td>`;
         
-        // Thông tin từng giai đoạn
+        // Stage info
         for (let i = 0; i < maxStages; i++) {
             const stage = student.stages && student.stages[i] ? student.stages[i] : {};
             
-            // Trường meta
+            // Meta fields
             html += `<td>${escapeHtml(stage.stage_number || '')}</td>`;
             html += `<td>${escapeHtml(stage.stage_credits || '')}</td>`;
             html += `<td>${escapeHtml(stage.asg || '')}</td>`;
             html += `<td>${escapeHtml(stage.dasg || '')}</td>`;
             
-            // Trường môn học
+            // Course fields
             const courseMap = {};
             (stage.courses || []).forEach(course => {
                 courseMap[course.code] = course;
@@ -464,10 +471,14 @@ function generateCombinedSheet(data) {
     return html;
 }
 
+// ============================================
+// DATA STORAGE
+// ============================================
+
 function loadData() {
     console.log('[PAB Popup] loadData called');
     
-    // Kiểm tra các elements trước
+    // Check elements first
     const tableContainer = document.getElementById('table-container');
     const noDataDiv = document.getElementById('no-data');
     const infoBar = document.getElementById('info-bar');

@@ -41,12 +41,15 @@ Chrome Extension để scrape dữ liệu PAB từ trang web và export ra Excel
 
 ---
 
-## Latest Code Review Summary (April 2026)
+## Latest Code Review Summary (April 2026 - Updated)
 
 ### Critical Issues
 - **manifest.json** - Overly broad permissions (`<all_urls>`) - should restrict to PAB domain
-- **Duplicate handlers** - Download handler exists in both background.js and content.js
-- **Missing data validation** - No validation before saving to storage
+- **Duplicate handlers** - Download handler exists in both background.js and content.js (#19)
+- **Missing data validation** - No validation before saving to storage (#20)
+- **Duplicate code** - Lines 662-693 in content.js are orphan code (#1)
+- **Undeclared variable** - `currentTabId` in content.js not declared (#2)
+- **XSS vulnerability** - Missing escapeHtml in popup.js (#3)
 
 ### Warnings
 - Unreliable tab tracking in background.js
@@ -54,14 +57,37 @@ Chrome Extension để scrape dữ liệu PAB từ trang web và export ra Excel
 - Magic numbers without documentation
 - exportToExcel has misleading data check
 - Missing strict mode in IIFE
+- **Event listeners not cleaned up** in popup.js (#22)
+- **No input validation** for DOM queries (#21)
+- **Hardcoded colors** - no design system (#23)
+- **No loading states** for async operations (#24)
+- **Unreachable code** - getTabId handler in content.js (#25)
 
 ### Suggestions
 - Code duplication between background.js and content.js
 - Inconsistent error handling (use alert() in popup.js)
 - Performance concerns with nested DOM queries
 - UI: fixed width 900px may be too wide
+- Missing icon sizes (16, 32, 48, 128px)
+- Missing default_popup in manifest
 
-**Full details:** [review-feedback.md](reports/review-feedback.md)
+**Full details:** [CODE_REVIEW.md](reports/CODE_REVIEW.md)
+
+---
+
+## Issue Tracking Summary
+
+| Severity | Total | Fixed | Pending |
+|----------|-------|-------|---------|
+| Critical | 5 | 3 | 2 |
+| High | 4 | 0 | 4 |
+| Medium | 7 | 1 | 6 |
+| Warning/Low | 9 | 1 | 8 |
+
+**Recently Fixed:**
+- Issue #1: Duplicate message listener in content.js
+- Issue #19: Duplicate download handler in background.js
+- Issue #25: Unreachable getTabId handler
 
 ---
 
