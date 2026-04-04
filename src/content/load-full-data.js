@@ -159,4 +159,7 @@ async function clickLoadFullData() {
 }
 
 console.log('[PAB Content][LoadFullData] Module loaded');
+
+// Expose globally for content.js to call
+window.clickLoadFullData = clickLoadFullData;
 })();
