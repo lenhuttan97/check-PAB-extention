@@ -8,7 +8,7 @@
 const SETTINGS_KEY = 'pabSettings';
 
 const DEFAULT_SETTINGS = {
-  extensionMode: 'popup',       // 'popup' | 'download'
+  extensionMode: 'download',       // 'popup' | 'download'
   popupDisplayMode: 'view',     // 'view' | 'search'
 };
 

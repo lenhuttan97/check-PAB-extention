@@ -822,7 +822,7 @@ chrome.tabs.sendMessage(tab.id, {
 ## Status
 
 - [ ] Pending
-- [x] In Progress
+- [ ] In Progress
 - [ ] Done
 - [ ] Cancelled
 
@@ -837,38 +837,3 @@ chrome.tabs.sendMessage(tab.id, {
 - Consider adding a subtle "Settings saved" toast notification for user feedback (optional, nice-to-have)
 - Filename preview should update in real-time when pattern changes
 - Version number should be read dynamically from `manifest.json` via `chrome.runtime.getManifest().version`
-
----
-
-## Implementation Notes (2026-04-04)
-
-### Completed Implementation: Chrome Extension Options Page
-
-**Files Created:**
-- `src/options/options.html` — Options page with radio card UI for extensionMode and popupDisplayMode
-- `src/options/options.css` — Clean, card-based styling reusing popup.css color patterns
-- `src/options/options.js` — Settings load/save/validation logic with chrome.storage.local
-
-**Files Modified:**
-- `manifest.json` — Added `"options_page": "src/options/options.html"`
-- `src/main/background.js` — Added settings management:
-  - `applyExtensionMode()` — Dynamically sets popup via `chrome.action.setPopup()` based on extensionMode
-  - `chrome.storage.onChanged` listener — Reapplies popup behavior when settings change
-  - `scrapeAndDownload()` — New function for download mode flow
-  - Updated `chrome.action.onClicked` handler — Checks extensionMode before acting
-
-**Settings Storage:**
-- Key: `pabSettings` in `chrome.storage.local`
-- Schema: `{ extensionMode: 'popup'|'download', popupDisplayMode: 'view'|'search' }`
-- Defaults: `{ extensionMode: 'popup', popupDisplayMode: 'view' }`
-
-**Behavior:**
-- `extensionMode = 'popup'` (default): `chrome.action.setPopup({ popup: 'src/ui/popup.html' })` — clicking icon opens popup
-- `extensionMode = 'download'`: `chrome.action.setPopup({ popup: '' })` — clicking icon fires `onClicked`, triggers scrapeAndDownload
-- `popupDisplayMode`: UI-only setting saved for future popup display logic (view vs search)
-- Settings changes are detected via `chrome.storage.onChanged` and popup behavior updates dynamically
-- popupDisplayMode section is hidden/shown based on extensionMode selection in options page
-
-**Remaining Work (from original task spec):**
-- The original task spec also describes a Settings modal overlay within the popup (gear icon, debug mode, auto-scrape, export format, filename pattern, clear-after-export). This is a separate scope from the FT-0001 extension mode options page.
-- The options page implemented here covers the FT-0001 extension mode settings only.

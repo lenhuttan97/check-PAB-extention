@@ -208,49 +208,25 @@ async function scrapeAndDownload(tabId) {
       args: ['scraping', 'Scraping data...']
     });
 
-    // Inject content script to scrape and export
-    await chrome.scripting.executeScript({
-      target: { tabId },
-      files: ['src/content/content.js']
-    });
+    // Content script is already loaded by manifest.json on *.ac.uk/* pages
+    // No need to inject it again — just send the message
 
     // Trigger scrape + export via message
     chrome.tabs.sendMessage(tabId, { action: 'scrapeAndExport' }, (response) => {
       if (chrome.runtime.lastError) {
-        debugError('[PAB Background] scrapeAndExport error:', chrome.runtime.lastError);
+        // Content script not loaded — inject it and retry
+        debugLog('[PAB Background] Content script not loaded, injecting and retrying...');
         chrome.scripting.executeScript({
           target: { tabId },
-          func: updateProgress,
-          args: ['error', 'Error: ' + chrome.runtime.lastError.message]
+          files: ['src/utils/xlsx-js-style.full.min.js', 'src/content/content.js']
+        }, () => {
+          chrome.tabs.sendMessage(tabId, { action: 'scrapeAndExport' }, (retryResponse) => {
+            handleScrapeExportResponse(tabId, retryResponse);
+          });
         });
-        chrome.action.setBadgeText({ text: '❌', tabId });
-        chrome.action.setBadgeBackgroundColor({ color: '#f44336', tabId });
         return;
       }
-      if (response && response.success) {
-        chrome.scripting.executeScript({
-          target: { tabId },
-          func: updateProgress,
-          args: ['done', 'Download complete: ' + (response.fileName || 'file.xlsx')]
-        });
-        chrome.action.setBadgeText({ text: '✅', tabId });
-        chrome.action.setBadgeBackgroundColor({ color: '#4CAF50', tabId });
-        debugLog('[PAB Background] Scrape and export complete');
-      } else {
-        chrome.scripting.executeScript({
-          target: { tabId },
-          func: updateProgress,
-          args: ['error', 'Error: ' + (response?.error || 'Unknown')]
-        });
-        chrome.action.setBadgeText({ text: '❌', tabId });
-        chrome.action.setBadgeBackgroundColor({ color: '#f44336', tabId });
-        debugError('[PAB Background] Scrape and export failed:', response?.error);
-      }
-
-      // Clear badge after 5 seconds
-      setTimeout(() => {
-        chrome.action.setBadgeText({ text: '', tabId });
-      }, 5000);
+      handleScrapeExportResponse(tabId, response);
     });
   } catch (error) {
     debugError('[PAB Background] Error in scrapeAndDownload:', error);
@@ -265,6 +241,37 @@ async function scrapeAndDownload(tabId) {
       chrome.action.setBadgeText({ text: '', tabId });
     }, 5000);
   }
+}
+
+/**
+ * Handle scrapeAndExport response — update progress overlay and badge
+ */
+function handleScrapeExportResponse(tabId, response) {
+  if (response && response.success) {
+    chrome.scripting.executeScript({
+      target: { tabId },
+      func: updateProgress,
+      args: ['done', 'Download complete: ' + (response.fileName || 'file.xlsx')]
+    });
+    chrome.action.setBadgeText({ text: '✅', tabId });
+    chrome.action.setBadgeBackgroundColor({ color: '#4CAF50', tabId });
+    debugLog('[PAB Background] Scrape and export complete');
+  } else {
+    const errorMsg = response?.error || 'Unknown error';
+    chrome.scripting.executeScript({
+      target: { tabId },
+      func: updateProgress,
+      args: ['error', 'Error: ' + errorMsg]
+    });
+    chrome.action.setBadgeText({ text: '❌', tabId });
+    chrome.action.setBadgeBackgroundColor({ color: '#f44336', tabId });
+    debugError('[PAB Background] Scrape and export failed:', errorMsg);
+  }
+
+  // Clear badge after 5 seconds
+  setTimeout(() => {
+    chrome.action.setBadgeText({ text: '', tabId });
+  }, 5000);
 }
 
 /**
