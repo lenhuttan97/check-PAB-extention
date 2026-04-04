@@ -11,11 +11,12 @@
  * @returns {string} Generated filename
  */
 function buildFileName(pabCode, boardDate) {
+    const safePabCode = pabCode || 'unknown';
     if (!boardDate || !boardDate.includes('/')) {
-        return `pab_${pabCode}_${Date.now()}`;
+        return `pab_${safePabCode}_${Date.now()}`;
     }
     const [dd, mm, yyyy] = boardDate.split('/');
-    return `pab_${pabCode}_${yyyy}${mm}${dd}`;
+    return `pab_${safePabCode}_${yyyy}${mm}${dd}`;
 }
 
 // ============================================
