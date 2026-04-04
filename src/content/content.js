@@ -1,4 +1,18 @@
 (function() {
+'use strict';
+console.log('[PAB Extension] Content script loaded');
+
+// Debug: check if page has PAB data
+const checkPage = setInterval(() => {
+    const separators = document.querySelectorAll('.studentSeparator');
+    const pabHeader = document.querySelector('[title="Cohort"]');
+    console.log('[PAB Extension] Page check - Headers:', !!pabHeader, ', Students:', separators.length);
+    if (pabHeader || separators.length > 0) {
+        clearInterval(checkPage);
+        console.log('[PAB Extension] PAB page detected!');
+    }
+}, 2000);
+
 let currentTabId = null;
 const NAME_ID_REGEX = /(.*?)\s*\[(\d+)\]/;
 
@@ -202,6 +216,9 @@ function extractAllData() {
 }
 
 function buildFileName(pabCode, boardDate) {
+    if (!boardDate || !boardDate.includes('/')) {
+        return `pab_${pabCode}_${Date.now()}`;
+    }
     const [dd, mm, yyyy] = boardDate.split('/');
     return `pab_${pabCode}_${yyyy}${mm}${dd}`;
 }
@@ -557,8 +574,6 @@ function clearStoredData() {
 function exportToExcel() {
     const data = extractAllData();
 
-    console.log(data);
-
     if (data.students.length === 0) {
         console.log('Không tìm thấy dữ liệu sinh viên');
         return { success: false, error: 'no_data' };
@@ -603,7 +618,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message.action === 'exportToExcel') {
+    console.log('[PAB Content] exportToExcel called');
     const data = extractAllData();
+    console.log('[PAB Content] Extracted data, students:', data.students.length);
 
     if (data.students.length === 0) {
       sendResponse({ success: false, error: 'no_data' });
@@ -616,12 +633,15 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'base64', cellStyles: true });
     const url = 'data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,' + wbout;
 
+    console.log('[PAB Content] Sending download message to background, filename:', fileName);
     chrome.runtime.sendMessage({
       action: 'download',
       url: url,
       filename: `${fileName}.xlsx`
     }, (response) => {
+      console.log('[PAB Content] download response:', response);
       if (chrome.runtime.lastError) {
+        console.error('[PAB Content] download error:', chrome.runtime.lastError);
         sendResponse({ success: false, error: chrome.runtime.lastError.message });
       } else {
         clearStoredData();

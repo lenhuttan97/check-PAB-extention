@@ -10,29 +10,32 @@
     "downloads"
   ],
   "host_permissions": [
-    "<all_urls>"
+    "https://*/*",
+    "http://localhost:8080/*",
+    "http://127.0.0.1:5500/*"
   ],
   "web_accessible_resources": [
     {
       "resources": ["src/utils/xlsx-js-style.full.min.js"],
-      "matches": ["<all_urls>"]
+      "matches": ["https://*/*", "http://localhost:8080/*", "http://127.0.0.1:5500/*"]
     }
   ],
   "action": {
+    "default_popup": "src/ui/popup.html",
     "default_title": "Export PAB to Excel",
     "default_icon": {
       "16": "assets/icon.png"
     }
   },
   "background": {
-    "service_worker": "src/background/background.js"
+    "service_worker": "src/main/background.js"
   },
   "icons": {
     "16": "assets/icon.png"
   },
   "content_scripts": [
     {
-      "matches": ["<all_urls>"],
+      "matches": ["https://*/*", "http://localhost:8080/*", "http://127.0.0.1:5500/*"],
       "js": ["src/utils/xlsx-js-style.full.min.js", "src/content/content.js"],
       "run_at": "document_idle"
     }

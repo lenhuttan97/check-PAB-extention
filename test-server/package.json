@@ -1,0 +1,11 @@
+{
+  "name": "pab-exporter-test-server",
+  "version": "1.0.0",
+  "description": "Simple HTTP server for testing PAB extension",
+  "scripts": {
+    "start": "node test-server.js"
+  },
+  "dependencies": {
+    "http-server": "^14.1.1"
+  }
+}
