@@ -1,11 +1,90 @@
+// Escape HTML entities map
+const HTML_ESCAPE_MAP = {
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+};
+
 function escapeHtml(text) {
     if (text === null || text === undefined) return '';
-    const div = document.createElement('div');
-    div.textContent = String(text);
-    return div.innerHTML;
+    return String(text).replace(/[&<>"']/g, char => HTML_ESCAPE_MAP[char]);
 }
 
+// Debug logging
+console.log('[PAB Popup] Popup script loaded');
+
 let currentData = null;
+
+document.addEventListener('DOMContentLoaded', () => {
+    console.log('[PAB Popup] DOM loaded');
+    
+    // Debug: Check if elements exist
+    const elements = {
+        'info-bar': document.getElementById('info-bar'),
+        'no-data': document.getElementById('no-data'),
+        'btn-scrape': document.getElementById('btn-scrape'),
+        'btn-export': document.getElementById('btn-export'),
+        'btn-clear': document.getElementById('btn-clear'),
+    };
+    
+    console.log('[PAB Popup] Elements found:', Object.keys(elements).filter(k => elements[k]));
+    
+    // Gọi loadData lần đầu khi mở popup
+    loadData();
+    
+    // Nút export
+    const btnExport = document.getElementById('btn-export');
+    if (btnExport) {
+        btnExport.addEventListener('click', exportToExcel);
+    }
+    
+    // Nút scrape
+    const btnScrape = document.getElementById('btn-scrape');
+    if (btnScrape) {
+        btnScrape.addEventListener('click', async () => {
+            console.log('[PAB Popup] Scrape button clicked');
+            
+            const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+            console.log('[PAB Popup] Current active tab:', tab?.id, 'URL:', tab?.url);
+            
+            if (!tab || !tab.id) {
+                return;
+            }
+            
+            // Inject scripts
+            try {
+                await chrome.scripting.executeScript({
+                    target: { tabId: tab.id },
+                    files: ['src/utils/xlsx-js-style.full.min.js']
+                });
+                await chrome.scripting.executeScript({
+                    target: { tabId: tab.id },
+                    files: ['src/content/content.js']
+                });
+            } catch (error) {
+                console.log('[PAB Popup] Script injection error:', error.message);
+            }
+            
+            // Scrape
+            chrome.tabs.sendMessage(tab.id, { action: 'scrapeData' }, (result) => {
+                console.log('[PAB Popup] scrapeData result:', result);
+                
+                if (result && result.success) {
+                    console.log('[PAB Popup] Scrape successful, reloading data');
+                    loadData();
+                }
+            });
+        });
+    }
+    
+    // Nút clear
+    const btnClear = document.getElementById('btn-clear');
+    if (btnClear) {
+        btnClear.addEventListener('click', clearData);
+    }
+});
 
 function buildSimpleRows(students, schema) {
     const rows = [];
@@ -49,36 +128,27 @@ function buildSimpleRows(students, schema) {
 }
 
 function renderTable(data) {
+    console.log('[PAB Popup] renderTable called with', data?.students?.length, 'students');
     const container = document.getElementById('table-container');
     
-    // Tạo tabs để hiển thị 3 sheet như trong file export thực tế
-    let html = '<div class="tabs-container">';
-    html += '<button class="tab-btn active" data-sheet="student-stages">Student & Stages</button>';
-    html += '<button class="tab-btn" data-sheet="student-courses">Student & Courses</button>';
-    html += '<button class="tab-btn" data-sheet="combined">Combined</button>';
-    html += '</div>';
-    
-    html += '<div id="sheet-content"></div>';
+    // Chỉ hiển thị Student & Stages (đơn giản hóa)
+    let html = '<div id="sheet-content"></div>';
     container.innerHTML = html;
     
-    // Hiển thị sheet mặc định là Student & Stages
+    console.log('[PAB Popup] Rendering Student & Stages sheet');
     showSheet(data, 'student-stages');
     
-    // Thêm event listener cho tabs
-    container.querySelectorAll('.tab-btn').forEach(button => {
-        button.addEventListener('click', () => {
-            container.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
-            button.classList.add('active');
-            const sheetType = button.dataset.sheet;
-            showSheet(data, sheetType);
-        });
-    });
-    
-    return null; // Trả về null vì chúng ta đang tạo UI phức tạp hơn
+    return data;
 }
 
 function showSheet(data, sheetType) {
+    console.log('[PAB Popup] showSheet called:', sheetType);
     const contentDiv = document.getElementById('sheet-content');
+    
+    if (!contentDiv) {
+        console.error('[PAB Popup] sheet-content div not found!');
+        return;
+    }
     
     let tableHtml = '';
     switch(sheetType) {
@@ -92,9 +162,10 @@ function showSheet(data, sheetType) {
             tableHtml = generateCombinedSheet(data);
             break;
         default:
-            tableHtml = '<p>Sheet không hợp lệ</p>';
+            tableHtml = '<p>Sheet không hợp lệ: ' + sheetType + '</p>';
     }
     
+    console.log('[PAB Popup] Generated HTML length:', tableHtml.length);
     contentDiv.innerHTML = tableHtml;
 }
 
@@ -145,13 +216,13 @@ function generateStudentStagesSheet(data) {
         const bgColor = rowIndex % 2 === 0 ? '#FFFFFF' : '#F5F7FA';
         html += `<tr style="background-color: ${bgColor}">`;
         
-        // Thông tin sinh viên
-        html += `<td>${student.name || ''}</td>`;
-        html += `<td>${student.student_id || ''}</td>`;
-        html += `<td>${student.programme || ''}</td>`;
-        html += `<td>${student.stage_info || ''}</td>`;
-        html += `<td>${student.outcome || ''}</td>`;
-        html += `<td>${student.classification || ''}</td>`;
+        // Thông tin sinh viên (dùng escapeHtml để tránh XSS)
+        html += `<td>${escapeHtml(student.name || '')}</td>`;
+        html += `<td>${escapeHtml(student.student_id || '')}</td>`;
+        html += `<td>${escapeHtml(student.programme || '')}</td>`;
+        html += `<td>${escapeHtml(student.stage_info || '')}</td>`;
+        html += `<td>${escapeHtml(student.outcome || '')}</td>`;
+        html += `<td>${escapeHtml(student.classification || '')}</td>`;
         
         // Thông tin giai đoạn
         for (let i = 0; i < maxStages; i++) {
@@ -394,86 +465,93 @@ function generateCombinedSheet(data) {
 }
 
 function loadData() {
+    console.log('[PAB Popup] loadData called');
+    
+    // Kiểm tra các elements trước
+    const tableContainer = document.getElementById('table-container');
+    const noDataDiv = document.getElementById('no-data');
+    const infoBar = document.getElementById('info-bar');
+    
+    if (!tableContainer || !noDataDiv || !infoBar) {
+        console.error('[PAB Popup] Elements not found!');
+        return;
+    }
+    
     chrome.storage.local.get(['pabData'], (result) => {
         const data = result.pabData;
+        console.log('[PAB Popup] loadData - data from storage:', data ? `${data.total_students} students` : 'no data');
         
         if (!data || !data.students || data.students.length === 0) {
-            document.getElementById('table-container').innerHTML = '';
-            document.getElementById('no-data').classList.remove('hidden');
-            document.getElementById('info-bar').classList.add('hidden');
+            tableContainer.innerHTML = '';
+            noDataDiv.classList.remove('hidden');
+            infoBar.classList.add('hidden');
+            console.log('[PAB Popup] No data found in storage');
             return;
         }
         
-        document.getElementById('no-data').classList.add('hidden');
-        document.getElementById('info-bar').classList.remove('hidden');
+        noDataDiv.classList.add('hidden');
+        infoBar.classList.remove('hidden');
         
         document.getElementById('info-pab').textContent = data.pab_code || '';
         document.getElementById('info-cohort').textContent = data.cohort_description || '';
         document.getElementById('info-board').textContent = data.board_date || '';
         document.getElementById('info-count').textContent = `${data.total_students || 0} students`;
         
-        currentData = renderTable(data);
+        currentData = data;
+        renderTable(data);
         
         const timestamp = document.getElementById('timestamp');
-        timestamp.textContent = `Loaded: ${new Date().toLocaleTimeString('vi-VN')}`;
+        if (timestamp) {
+            timestamp.textContent = `Loaded: ${new Date().toLocaleTimeString('vi-VN')}`;
+        }
+        console.log('[PAB Popup] Data loaded successfully, students:', data.total_students);
     });
 }
 
 function clearData() {
     chrome.storage.local.remove('pabData', () => {
-        if (chrome.runtime.lastError) {
-            alert('Lỗi khi xóa dữ liệu: ' + chrome.runtime.lastError.message);
-        } else {
-            document.getElementById('table-container').innerHTML = '';
-            document.getElementById('no-data').classList.remove('hidden');
-            document.getElementById('info-bar').classList.add('hidden');
-            currentData = null;
-            
-            const timestamp = document.getElementById('timestamp');
-            timestamp.textContent = `Đã xóa dữ liệu`;
-            
-            alert('Đã xóa dữ liệu thành công');
-        }
+        document.getElementById('table-container').innerHTML = '';
+        document.getElementById('no-data').classList.remove('hidden');
+        document.getElementById('info-bar').classList.add('hidden');
+        currentData = null;
+        
+        const timestamp = document.getElementById('timestamp');
+        timestamp.textContent = `Đã xóa dữ liệu`;
     });
 }
 
 function exportToExcel() {
-    if (!currentData) {
-        alert('Không có dữ liệu để export');
+    console.log('[PAB Popup] exportToExcel called, currentData:', currentData ? 'exists' : 'null');
+    
+    if (!currentData || !currentData.students || currentData.students.length === 0) {
         return;
     }
 
-    chrome.runtime.sendMessage({ action: 'getTabId' }, (response) => {
-        if (response && response.tabId !== undefined) {
-            chrome.tabs.sendMessage(response.tabId, { action: 'exportToExcel' }, (result) => {
-                if (chrome.runtime.lastError) {
-                    alert('Vui lòng mở trang PAB trước khi export');
-                }
-            });
-        } else {
-            alert('Vui lòng mở trang PAB trước khi export');
+    chrome.tabs.query({ active: true, currentWindow: true }, async (tabs) => {
+        const tab = tabs[0];
+        console.log('[PAB Popup] exportToExcel - tab:', tab?.id, 'URL:', tab?.url);
+        
+        if (!tab || !tab.id) {
+            return;
         }
-    });
-}
 
-document.addEventListener('DOMContentLoaded', () => {
-    loadData();
-    
-    document.getElementById('btn-refresh').addEventListener('click', loadData);
-    document.getElementById('btn-export').addEventListener('click', exportToExcel);
-    document.getElementById('btn-scrape').addEventListener('click', () => {
-        chrome.runtime.sendMessage({ action: 'getTabId' }, (response) => {
-            if (response && response.tabId !== undefined) {
-                chrome.tabs.sendMessage(response.tabId, { action: 'scrapeData' }, (result) => {
-                    if (chrome.runtime.lastError) {
-                        alert('Vui lòng mở trang PAB trước');
-                    } else {
-                        loadData();
-                    }
-                });
-            }
+        // Try to inject scripts if not loaded
+        try {
+            await chrome.scripting.executeScript({
+                target: { tabId: tab.id },
+                files: ['src/utils/xlsx-js-style.full.min.js']
+            });
+            await chrome.scripting.executeScript({
+                target: { tabId: tab.id },
+                files: ['src/content/content.js']
+            });
+            console.log('[PAB Popup] Scripts injected for export');
+        } catch (error) {
+            console.log('[PAB Popup] Script injection error:', error.message);
+        }
+
+        chrome.tabs.sendMessage(tab.id, { action: 'exportToExcel' }, (result) => {
+            console.log('[PAB Popup] exportToExcel result:', result);
         });
     });
-    
-    document.getElementById('btn-clear').addEventListener('click', clearData);
-});
+}
