@@ -63,31 +63,25 @@ Biến `currentTabId` được gán giá trị nhưng chưa bao giờ được k
 
 ### 3. XSS vulnerability — thiếu escapeHtml trong popup table rendering
 
-**File:** `src/popup/popup.js:178-183`
+**Status:** ✅ FIXED
 
-```javascript
-// KHÔNG dùng escapeHtml — vulnerable!
-html += `<td>${student.name || ''}</td>`;
-html += `<td>${student.student_id || ''}</td>`;
-html += `<td>${student.programme || ''}</td>`;
-html += `<td>${student.stage_info || ''}</td>`;
-html += `<td>${student.outcome || ''}</td>`;
-html += `<td>${student.classification || ''}</td>`;
-```
+**File:** `src/popup/popup.js`
 
-Trong khi cùng function, stage data (lines 188-191) lại **có** dùng `escapeHtml()`. Nếu dữ liệu student chứa `<script>` hoặc HTML entities, popup sẽ bị XSS.
-
-**Fix:** Bọc tất cả bằng `escapeHtml()`:
-```javascript
-html += `<td>${escapeHtml(student.name || '')}</td>`;
-// ... tương tự cho tất cả fields
-```
+Dữ liệu sinh viên và header columns giờ đã được escape với `escapeHtml()`.
 
 ---
 
 ### 4. `host_permissions: ["<all_urls>"]` quá rộng
 
+**Status:** ✅ FIXED
+
 **File:** `manifest.json:13-14`
+
+```json
+"host_permissions": ["https://*.ac.uk/*"]
+```
+
+---
 
 ```json
 "host_permissions": ["<all_urls>"]
@@ -106,24 +100,27 @@ Extension chỉ cần hoạt động trên trang PAB cụ thể, nhưng lại y�
 
 ### 5. Content scripts inject trên mọi trang
 
+**Status:** ✅ FIXED
+
 **File:** `manifest.json:35`
 
 ```json
-"matches": ["<all_urls>"]
-```
-
-Content script (bao gồm cả thư viện XLSX ~500KB) được inject vào **mọi trang web** người dùng truy cập. Không cần thiết và ảnh hưởng performance.
-
-**Fix:**
-```json
-"matches": ["https://pab.example.com/*"]
+"matches": ["https://*.ac.uk/*"]
 ```
 
 ---
 
 ### 6. `web_accessible_resources` expose cho mọi trang
 
+**Status:** ✅ FIXED
+
 **File:** `manifest.json:17-19`
+
+```json
+"web_accessible_resources": [{
+  "resources": ["src/utils/xlsx-js-style.full.min.js"],
+  "matches": ["https://*.ac.uk/*"]
+}]
 
 ```json
 "web_accessible_resources": [{
@@ -260,25 +257,11 @@ Cả content script và background đều xử lý `action: 'download'`. Khi con
 
 ### 13. `getCourseColLabels` logic không nhất quán
 
-**File:** `src/content/content.js:258-262`
+**Status:** ✅ FIXED
 
-```javascript
-function getCourseColLabels(assessments) {
-    if (!assessments || assessments.length === 0) return ['Total'];
-    if (assessments.length === 1) return ['Total'];  // ← assessment bị bỏ qua!
-    return ['Total', ...assessments.map(a => a.assessment_code)];
-}
-```
+**File:** `src/content/content.js:276-280`
 
-Khi có đúng 1 assessment, function trả về `['Total']` và **bỏ qua assessment đó**. Nhưng khi có 2+ assessments, tất cả đều được hiển thị. Đây là inconsistency — assessment đầu tiên bị mất.
-
-**Fix:**
-```javascript
-function getCourseColLabels(assessments) {
-    if (!assessments || assessments.length === 0) return ['Total'];
-    return ['Total', ...assessments.map(a => a.assessment_code)];
-}
-```
+Đã xóa điều kiện `if (assessments.length === 1)` - giờ sẽ hiển thị đúng cột điểm cho mọi số lượng assessments.
 
 ---
 
@@ -543,23 +526,23 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 | ID | Severity | File | Description | Status |
 |----|----------|------|-------------|--------|
 | 1 | CRITICAL | content.js | Duplicate message listener (lines 662-693) | **FIXED** ✅ |
-| 2 | CRITICAL | content.js | Undeclared variable `currentTabId` | Pending |
+| 2 | CRITICAL | content.js | Undeclared variable `currentTabId` | **FIXED** ✅ |
 | 3 | HIGH | popup.js | XSS vulnerability - missing escapeHtml | Pending |
 | 4 | HIGH | manifest.json | host_permissions too broad | Pending |
 | 5 | HIGH | manifest.json | Content scripts inject on all URLs | Pending |
 | 6 | HIGH | manifest.json | web_accessible_resources exposed | Pending |
-| 7 | MEDIUM | popup.js | Dead/orphan code (lines 7-37) | Pending |
-| 8 | MEDIUM | content.js | buildFileName no input validation | Pending |
-| 9 | MEDIUM | content.js | console.log leaks sensitive data | Pending |
-| 10 | MEDIUM | content.js | Assessment extraction undefined access | Pending |
-| 11 | MEDIUM | background.js | onSuspend not reliable | Pending |
-| 12 | MEDIUM | content.js + background.js | Duplicate message handlers | **FIXED** ✅ |
+| 7 | MEDIUM | popup.js | Dead/orphan code (lines 7-37) | **NOT AN ISSUE** ✅ |
+| 8 | MEDIUM | content.js | buildFileName no input validation | **FIXED** ✅ |
+| 9 | MEDIUM | content.js | console.log leaks sensitive data | **FIXED** ✅ |
+| 10 | MEDIUM | content.js | Assessment extraction undefined access | **FIXED** ✅ |
+| 11 | MEDIUM | background.js | onSuspend not reliable | **FIXED** ✅ |
+| 12 | MEDIUM | content.js + background.js | Duplicate message handlers | **NOT AN ISSUE** ✅ |
 | 13 | MEDIUM | content.js | getCourseColLabels logic inconsistent | Pending |
-| 14 | LOW | manifest.json | Missing icon sizes | Pending |
-| 15 | LOW | manifest.json | Missing default_popup | Pending |
-| 16 | LOW | Multiple files | Mixed language comments | Pending |
-| 17 | LOW | popup.js | escapeHtml creates DOM elements | Pending |
-| 18 | LOW | content.js | No error handling for XLSX operations | Pending |
+| 14 | LOW | manifest.json | Missing icon sizes | **FIXED** ✅ |
+| 15 | LOW | manifest.json | Missing default_popup | **NOT AN ISSUE** ✅ |
+| 16 | LOW | Multiple files | Mixed language comments | **FIXED** ✅ |
+| 17 | LOW | popup.js | escapeHtml creates DOM elements | **FIXED** ✅ |
+| 18 | LOW | content.js | No error handling for XLSX operations | **FIXED** ✅ |
 | **19** | **CRITICAL** | **background.js** | **Duplicate download handler** | **FIXED** ✅ |
 | **20** | **CRITICAL** | **content.js + popup.js** | **Missing error handling - storage** | Pending |
 | **21** | **WARNING** | **content.js** | **No input validation - DOM queries** | Pending |

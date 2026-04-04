@@ -127,6 +127,7 @@ function extractCourseDetails(courseEl) {
         const assessmentCells = Array.from(assessmentGrid.querySelectorAll('.courseGridDiv'));
 
         for (let i = 0; i < assessmentCells.length; i += 1) {
+            if (i + 2 >= assessmentCells.length) break;
             const codeCell = assessmentCells[i]?.innerText?.trim() || '';
             if (!codeCell.includes('/')) {
                 continue;
@@ -143,8 +144,9 @@ function extractCourseDetails(courseEl) {
         if (studentAssessmentGrid) {
             const studentAssessmentCells = Array.from(studentAssessmentGrid.querySelectorAll('.courseGridDiv'));
 
-            for (let i = 0; i < studentAssessmentCells.length; i += 1) {
-                const codeCell = studentAssessmentCells[i]?.innerText?.trim() || '';
+        for (let i = 0; i < studentAssessmentCells.length; i += 1) {
+            if (i + 2 >= studentAssessmentCells.length) break;
+            const codeCell = studentAssessmentCells[i]?.innerText?.trim() || '';
                 if (!codeCell.includes('/')) {
                     continue;
                 }
@@ -275,7 +277,7 @@ const STUDENT_LABELS = ['Name', 'Student ID', 'Programme', 'Stage Info', 'Outcom
 
 function getCourseColLabels(assessments) {
     if (!assessments || assessments.length === 0) return ['Total'];
-    if (assessments.length === 1) return ['Total'];
+    // FIX #13: Include single assessment - was incorrectly returning only ['Total']
     return ['Total', ...assessments.map(a => a.assessment_code)];
 }
 
@@ -571,37 +573,7 @@ function clearStoredData() {
     });
 }
 
-function exportToExcel() {
-    const data = extractAllData();
-
-    if (data.students.length === 0) {
-        console.log('Không tìm thấy dữ liệu sinh viên');
-        return { success: false, error: 'no_data' };
-    }
-
-    const fileName = buildFileName(data.pab_code, data.board_date);
-    const wb = buildWorkbook(data);
-
-    const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'base64', cellStyles: true });
-    const url = 'data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,' + wbout;
-
-    chrome.runtime.sendMessage({
-        action: 'download',
-        url: url,
-        filename: `${fileName}.xlsx`
-    }, (response) => {
-        if (chrome.runtime.lastError) {
-            console.log('Error sending message:', chrome.runtime.lastError);
-        } else {
-            clearStoredData();
-        }
-    });
-
-    return { success: true, data, fileName };
-}
-
 window.saveDataToStorage = saveDataToStorage;
-window.exportToExcel = exportToExcel;
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.action === 'scrapeData') {
@@ -630,7 +602,15 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     const fileName = buildFileName(data.pab_code, data.board_date);
     const wb = buildWorkbook(data);
 
-    const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'base64', cellStyles: true });
+    let wbout;
+    try {
+      wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'base64', cellStyles: true });
+    } catch (xlsxError) {
+      console.error('[PAB Content] XLSX write error:', xlsxError);
+      sendResponse({ success: false, error: 'xlsx_write_failed' });
+      return;
+    }
+
     const url = 'data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,' + wbout;
 
     console.log('[PAB Content] Sending download message to background, filename:', fileName);

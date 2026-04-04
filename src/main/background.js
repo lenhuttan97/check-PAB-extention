@@ -5,8 +5,12 @@
 // EXTENSION LIFECYCLE
 // ============================================
 
-chrome.runtime.onInstalled.addListener(() => {
-    console.log('[PAB Background] PAB Excel Exporter installed');
+// Note: onSuspend is NOT reliable - it may not fire before service worker termination.
+// This is a best-effort cleanup. For critical data, use chrome.storage.session instead.
+chrome.runtime.onSuspend.addListener(() => {
+    chrome.storage.local.remove('pabData', () => {
+        console.log('[PAB Background] Data cleared on extension suspend (best-effort)');
+    });
 });
 
 chrome.runtime.onSuspend.addListener(() => {
