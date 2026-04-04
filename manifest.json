@@ -42,7 +42,9 @@
       "matches": ["https://*.ac.uk/*"],
       "js": [
         "src/utils/xlsx-js-style.full.min.js",
+        "src/core/debug.js",
         "src/core/constants.js",
+        "src/core/storage.js",
         "src/scraper/extractors/header.js",
         "src/scraper/extractors/student.js",
         "src/scraper/extractors/outcome.js",
