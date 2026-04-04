@@ -29,5 +29,12 @@
   },
   "icons": {
     "16": "assets/icon.png"
-  }
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["src/utils/xlsx-js-style.full.min.js", "src/content/content.js"],
+      "run_at": "document_idle"
+    }
+  ]
 }
