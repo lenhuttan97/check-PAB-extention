@@ -2,10 +2,6 @@
 'use strict';
 console.log('[PAB Extension] Content script loaded');
 
-const DEBUG = true;
-function debugLog(...args) { if (DEBUG) console.log(...args); }
-function debugError(...args) { if (DEBUG) console.error(...args); }
-
 // ============================================
 // MAIN WORKFLOW - MESSAGE HANDLERS
 // ============================================
