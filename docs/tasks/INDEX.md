@@ -10,6 +10,7 @@
 | TASK-0004-[CORE] | Add Course Type Column to Export | pending | high |
 | TASK-0005-[CORE] | Input List Feature | pending | high |
 | TASK-0006-[CORE] | Download List Feature | pending | high |
+| TASK-0005-[UI] | Settings UI for Extension | pending | medium |
 
 ---
 
