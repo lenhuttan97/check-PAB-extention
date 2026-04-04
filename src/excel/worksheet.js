@@ -56,7 +56,7 @@ function buildWorksheet(allRows, schema, stageStartCols, includeCourses, skipSta
         if (includeCourses) {
             stageSch.courses.forEach(({ assessments }) => {
                 getCourseColLabels(assessments).forEach((_, k) => {
-                    if (k === 0) {
+                    if (k === 1) {
                         colWidths.push({ wch: 8 }); // Type column
                     } else {
                         colWidths.push({ wch: 10 }); // Total and assessment columns
@@ -124,7 +124,8 @@ function buildHeaders(schema, stageStartCols, includeCourses, skipStageMeta) {
         stageSch.courses.forEach(({ code, assessments }, ci) => {
             const cColor = COURSE_COLORS[ci % COURSE_COLORS.length];
             getCourseColLabels(assessments).forEach((lbl, k) => {
-                if (k === 0) {
+                if (k === 1) {
+                    // Type column (k === 1, after Total)
                     row1[cc] = c(`${code}\nType`, headerStyle(cColor, 9));
                 } else {
                     row1[cc] = c(`${code}\n${lbl}`, headerStyle(cColor, 9));
@@ -195,17 +196,17 @@ function buildDataRows(students, schema, stageStartCols, includeCourses, skipSta
 
                 colLabels.forEach((lbl, k) => {
                     if (k === 0) {
-                        // Type column
-                        row[cc] = c(course?.course_type ?? '', dataStyle(bg, true));
-                    } else if (k === 1) {
-                        // Total column (was k === 0)
+                        // Total column
                         if (totalVal && !isNumeric(totalVal)) {
                             row[cc] = c('', yellowStyle());
                         } else {
                             row[cc] = c(isNumeric(totalVal) ? totalVal : '', dataStyle(bg, true));
                         }
+                    } else if (k === 1) {
+                        // Type column (after Total)
+                        row[cc] = c(course?.course_type ?? '', dataStyle(bg, true));
                     } else {
-                        // Assessment columns (shifted by +1)
+                        // Assessment columns
                         const aVal = assessments[k - 2]?.mark ?? '';
                         row[cc] = c(isNumeric(aVal) ? aVal : '', dataStyle(bg, true));
                     }
