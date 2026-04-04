@@ -12,10 +12,10 @@ function saveData(data) {
     return new Promise((resolve, reject) => {
         chrome.storage.local.set({ [STORAGE_KEY]: data }, () => {
             if (chrome.runtime.lastError) {
-                console.error('[Storage] Save error:', chrome.runtime.lastError);
+                debugError('[Storage] Save error:', chrome.runtime.lastError);
                 reject(chrome.runtime.lastError);
             } else {
-                console.log('[Storage] Data saved:', data.total_students, 'students');
+                debugLog('[Storage] Data saved:', data.total_students, 'students');
                 resolve();
             }
         });
@@ -30,11 +30,11 @@ function loadData() {
     return new Promise((resolve, reject) => {
         chrome.storage.local.get([STORAGE_KEY], (result) => {
             if (chrome.runtime.lastError) {
-                console.error('[Storage] Load error:', chrome.runtime.lastError);
+                debugError('[Storage] Load error:', chrome.runtime.lastError);
                 reject(chrome.runtime.lastError);
             } else {
                 const data = result[STORAGE_KEY];
-                console.log('[Storage] Data loaded:', data ? `${data.total_students} students` : 'no data');
+                debugLog('[Storage] Data loaded:', data ? `${data.total_students} students` : 'no data');
                 resolve(data || null);
             }
         });
@@ -49,10 +49,10 @@ function clearData() {
     return new Promise((resolve, reject) => {
         chrome.storage.local.remove(STORAGE_KEY, () => {
             if (chrome.runtime.lastError) {
-                console.error('[Storage] Clear error:', chrome.runtime.lastError);
+                debugError('[Storage] Clear error:', chrome.runtime.lastError);
                 reject(chrome.runtime.lastError);
             } else {
-                console.log('[Storage] Data cleared');
+                debugLog('[Storage] Data cleared');
                 resolve();
             }
         });
@@ -81,12 +81,12 @@ function hasData() {
 
 /**
  * Extract data and save to storage (used by content script)
- * Reuses saveData() internally — just adds extractAllData() call
+ * Reuses saveData() internally
  */
 function saveDataToStorage() {
     const data = extractAllData();
     saveData(data).catch((err) => {
-        if (typeof debugError === 'function') debugError('Storage error:', err);
+        debugError('[Storage] Save error:', err);
     });
     return data;
 }
@@ -97,7 +97,7 @@ function saveDataToStorage() {
  */
 function clearStoredData() {
     clearData().catch((err) => {
-        if (typeof debugError === 'function') debugError('Clear storage error:', err);
+        debugError('[Storage] Clear error:', err);
     });
 }
 
@@ -107,23 +107,7 @@ if (typeof window !== 'undefined') {
     window.clearStoredData = clearStoredData;
 }
 
-/**
- * Clear stored data (used by content script)
- * Reuses clearData() internally — just adapts callback style
- */
-function clearStoredData() {
-    clearData().catch((err) => {
-        if (typeof debugError === 'function') debugError('Clear storage error:', err);
-    });
-}
-
-// Expose functions globally for content script use
-if (typeof window !== 'undefined') {
-    window.saveDataToStorage = saveDataToStorage;
-    window.clearStoredData = clearStoredData;
-}
-
-// Export for module use
+// Export for module use (Node.js / testing)
 if (typeof module !== 'undefined' && module.exports) {
     module.exports = {
         STORAGE_KEY,
