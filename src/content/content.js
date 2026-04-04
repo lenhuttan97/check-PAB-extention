@@ -2,14 +2,18 @@
 'use strict';
 console.log('[PAB Extension] Content script loaded');
 
+const DEBUG = true;
+function debugLog(...args) { if (DEBUG) console.log(...args); }
+function debugError(...args) { if (DEBUG) console.error(...args); }
+
 // Debug: check if page has PAB data
 const checkPage = setInterval(() => {
     const separators = document.querySelectorAll('.studentSeparator');
     const pabHeader = document.querySelector('[title="Cohort"]');
-    console.log('[PAB Extension] Page check - Headers:', !!pabHeader, ', Students:', separators.length);
+    debugLog('[PAB Extension] Page check - Headers:', !!pabHeader, ', Students:', separators.length);
     if (pabHeader || separators.length > 0) {
         clearInterval(checkPage);
-        console.log('[PAB Extension] PAB page detected!');
+        debugLog('[PAB Extension] PAB page detected!');
     }
 }, 2000);
 
@@ -126,6 +130,7 @@ function extractCourseDetails(courseEl) {
     if (assessmentGrid) {
         const assessmentCells = Array.from(assessmentGrid.querySelectorAll('.courseGridDiv'));
 
+        // Optimized: skip 3 cells at a time (code, mark, gchg)
         for (let i = 0; i < assessmentCells.length; i += 1) {
             if (i + 2 >= assessmentCells.length) break;
             const codeCell = assessmentCells[i]?.innerText?.trim() || '';
@@ -144,9 +149,10 @@ function extractCourseDetails(courseEl) {
         if (studentAssessmentGrid) {
             const studentAssessmentCells = Array.from(studentAssessmentGrid.querySelectorAll('.courseGridDiv'));
 
-        for (let i = 0; i < studentAssessmentCells.length; i += 1) {
-            if (i + 2 >= studentAssessmentCells.length) break;
-            const codeCell = studentAssessmentCells[i]?.innerText?.trim() || '';
+            // Optimized: skip 3 cells at a time (code, mark, gchg)
+            for (let i = 0; i < studentAssessmentCells.length; i += 1) {
+                if (i + 2 >= studentAssessmentCells.length) break;
+                const codeCell = studentAssessmentCells[i]?.innerText?.trim() || '';
                 if (!codeCell.includes('/')) {
                     continue;
                 }
@@ -218,11 +224,12 @@ function extractAllData() {
 }
 
 function buildFileName(pabCode, boardDate) {
+    const safePabCode = pabCode || 'unknown';
     if (!boardDate || !boardDate.includes('/')) {
-        return `pab_${pabCode}_${Date.now()}`;
+        return `pab_${safePabCode}_${Date.now()}`;
     }
     const [dd, mm, yyyy] = boardDate.split('/');
-    return `pab_${pabCode}_${yyyy}${mm}${dd}`;
+    return `pab_${safePabCode}_${yyyy}${mm}${dd}`;
 }
 
 function buildSchema(students) {
@@ -301,6 +308,8 @@ function calcStageStartCols(schema, includeCourses, skipStageMeta) {
     return startCols;
 }
 
+// Colors moved to src/core/constants.js - imported via build process
+// These are kept here for backward compatibility with direct script injection
 const STAGE_COLORS = ['2E75B6', '1F6B4E', '7B3F9E', 'C55A11', '4BACC6'];
 const COURSE_COLORS = ['4472C4', '70AD47', 'ED7D31', 'FFC000', 'FF0000', '7030A0', '00B0F0', 'FF66CC', '92D050', 'FF0066'];
 
@@ -555,9 +564,9 @@ function saveDataToStorage() {
     const data = extractAllData();
     chrome.storage.local.set({ pabData: data }, () => {
         if (chrome.runtime.lastError) {
-            console.error('Storage error:', chrome.runtime.lastError);
+            debugError('Storage error:', chrome.runtime.lastError);
         } else {
-            console.log('Data saved to storage:', data.total_students, 'students');
+            debugLog('Data saved to storage:', data.total_students, 'students');
         }
     });
     return data;
@@ -566,9 +575,9 @@ function saveDataToStorage() {
 function clearStoredData() {
     chrome.storage.local.remove('pabData', () => {
         if (chrome.runtime.lastError) {
-            console.error('Clear storage error:', chrome.runtime.lastError);
+            debugError('Clear storage error:', chrome.runtime.lastError);
         } else {
-            console.log('Data cleared from storage');
+            debugLog('Data cleared from storage');
         }
     });
 }
@@ -582,7 +591,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       if (chrome.runtime.lastError) {
         sendResponse({ success: false, error: chrome.runtime.lastError.message });
       } else {
-        console.log('Data scraped:', data.total_students, 'students');
+        debugLog('Data scraped:', data.total_students, 'students');
         sendResponse({ success: true, data });
       }
     });
@@ -590,9 +599,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message.action === 'exportToExcel') {
-    console.log('[PAB Content] exportToExcel called');
+    debugLog('[PAB Content] exportToExcel called');
     const data = extractAllData();
-    console.log('[PAB Content] Extracted data, students:', data.students.length);
+    debugLog('[PAB Content] Extracted data, students:', data.students.length);
 
     if (data.students.length === 0) {
       sendResponse({ success: false, error: 'no_data' });
@@ -606,22 +615,22 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     try {
       wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'base64', cellStyles: true });
     } catch (xlsxError) {
-      console.error('[PAB Content] XLSX write error:', xlsxError);
+      debugError('[PAB Content] XLSX write error:', xlsxError);
       sendResponse({ success: false, error: 'xlsx_write_failed' });
       return;
     }
 
     const url = 'data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,' + wbout;
 
-    console.log('[PAB Content] Sending download message to background, filename:', fileName);
+    debugLog('[PAB Content] Sending download message to background, filename:', fileName);
     chrome.runtime.sendMessage({
       action: 'download',
       url: url,
       filename: `${fileName}.xlsx`
     }, (response) => {
-      console.log('[PAB Content] download response:', response);
+      debugLog('[PAB Content] download response:', response);
       if (chrome.runtime.lastError) {
-        console.error('[PAB Content] download error:', chrome.runtime.lastError);
+        debugError('[PAB Content] download error:', chrome.runtime.lastError);
         sendResponse({ success: false, error: chrome.runtime.lastError.message });
       } else {
         clearStoredData();

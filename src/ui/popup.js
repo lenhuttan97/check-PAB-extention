@@ -1,5 +1,5 @@
 // ============================================
-// UI/ POPUP - Main popup script
+// UI - Main popup script
 // ============================================
 
 // Escape HTML entities map
@@ -17,12 +17,17 @@ function escapeHtml(text) {
 }
 
 // Debug logging
+const DEBUG = true;
+function debugLog(...args) { if (DEBUG) console.log(...args); }
+function debugError(...args) { if (DEBUG) console.error(...args); }
+
+// Debug logging
 console.log('[PAB Popup] Popup script loaded');
 
 let currentData = null;
 
 document.addEventListener('DOMContentLoaded', () => {
-    console.log('[PAB Popup] DOM loaded');
+    debugLog('[PAB Popup] DOM loaded');
     
     // Debug: Check if elements exist
     const elements = {
@@ -33,7 +38,7 @@ document.addEventListener('DOMContentLoaded', () => {
         'btn-clear': document.getElementById('btn-clear'),
     };
     
-    console.log('[PAB Popup] Elements found:', Object.keys(elements).filter(k => elements[k]));
+    debugLog('[PAB Popup] Elements found:', Object.keys(elements).filter(k => elements[k]));
     
     // Load data when popup opens
     loadData();
@@ -48,10 +53,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const btnScrape = document.getElementById('btn-scrape');
     if (btnScrape) {
         btnScrape.addEventListener('click', async () => {
-            console.log('[PAB Popup] Scrape button clicked');
+            debugLog('[PAB Popup] Scrape button clicked');
             
             const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-            console.log('[PAB Popup] Current active tab:', tab?.id, 'URL:', tab?.url);
+            debugLog('[PAB Popup] Current active tab:', tab?.id, 'URL:', tab?.url);
             
             if (!tab || !tab.id) {
                 return;
@@ -63,17 +68,17 @@ document.addEventListener('DOMContentLoaded', () => {
             
             // If no response (content script not loaded), inject it
             if (!result) {
-                console.log('[PAB Popup] Content script not loaded, injecting...');
+                debugLog('[PAB Popup] Content script not loaded, injecting...');
                 await injectContentScript(tab.id);
                 
                 // Retry sending message after injection
                 result = await sendMessageToTab(tab.id, { action: 'scrapeData' });
             }
             
-            console.log('[PAB Popup] scrapeData result:', result);
+            debugLog('[PAB Popup] scrapeData result:', result);
             
             if (result && result.success) {
-                console.log('[PAB Popup] Scrape successful, reloading data');
+                debugLog('[PAB Popup] Scrape successful, reloading data');
                 loadData();
             }
         });
@@ -84,7 +89,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return new Promise((resolve) => {
             chrome.tabs.sendMessage(tabId, message, (response) => {
                 if (chrome.runtime.lastError) {
-                    console.log('[PAB Popup] sendMessage error:', chrome.runtime.lastError.message);
+                    debugLog('[PAB Popup] sendMessage error:', chrome.runtime.lastError.message);
                     resolve(null);
                 } else {
                     resolve(response);
@@ -101,10 +106,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 files: ['src/utils/xlsx-js-style.full.min.js', 'src/content/content.js']
             }, (results) => {
                 if (chrome.runtime.lastError) {
-                    console.error('[PAB Popup] Script injection error:', chrome.runtime.lastError.message);
+                    debugError('[PAB Popup] Script injection error:', chrome.runtime.lastError.message);
                     reject(chrome.runtime.lastError);
                 } else {
-                    console.log('[PAB Popup] Script injected successfully');
+                    debugLog('[PAB Popup] Script injected successfully');
                     resolve(results);
                 }
             });
@@ -164,25 +169,25 @@ function buildSimpleRows(students, schema) {
 }
 
 function renderTable(data) {
-    console.log('[PAB Popup] renderTable called with', data?.students?.length, 'students');
+    debugLog('[PAB Popup] renderTable called with', data?.students?.length, 'students');
     const container = document.getElementById('table-container');
     
     // Only show Student & Stages (simplified)
     let html = '<div id="sheet-content"></div>';
     container.innerHTML = html;
     
-    console.log('[PAB Popup] Rendering Student & Stages sheet');
+    debugLog('[PAB Popup] Rendering Student & Stages sheet');
     showSheet(data, 'student-stages');
     
     return data;
 }
 
 function showSheet(data, sheetType) {
-    console.log('[PAB Popup] showSheet called:', sheetType);
+    debugLog('[PAB Popup] showSheet called:', sheetType);
     const contentDiv = document.getElementById('sheet-content');
     
     if (!contentDiv) {
-        console.error('[PAB Popup] sheet-content div not found!');
+        debugError('[PAB Popup] sheet-content div not found!');
         return;
     }
     
@@ -201,7 +206,7 @@ function showSheet(data, sheetType) {
             tableHtml = '<p>Sheet không hợp lệ: ' + sheetType + '</p>';
     }
     
-    console.log('[PAB Popup] Generated HTML length:', tableHtml.length);
+    debugLog('[PAB Popup] Generated HTML length:', tableHtml.length);
     contentDiv.innerHTML = tableHtml;
 }
 
@@ -504,7 +509,7 @@ function generateCombinedSheet(data) {
 // ============================================
 
 function loadData() {
-    console.log('[PAB Popup] loadData called');
+    debugLog('[PAB Popup] loadData called');
     
     // Check elements first
     const tableContainer = document.getElementById('table-container');
@@ -512,19 +517,19 @@ function loadData() {
     const infoBar = document.getElementById('info-bar');
     
     if (!tableContainer || !noDataDiv || !infoBar) {
-        console.error('[PAB Popup] Elements not found!');
+        debugError('[PAB Popup] Elements not found!');
         return;
     }
     
     chrome.storage.local.get(['pabData'], (result) => {
         const data = result.pabData;
-        console.log('[PAB Popup] loadData - data from storage:', data ? `${data.total_students} students` : 'no data');
+        debugLog('[PAB Popup] loadData - data from storage:', data ? `${data.total_students} students` : 'no data');
         
         if (!data || !data.students || data.students.length === 0) {
             tableContainer.innerHTML = '';
             noDataDiv.classList.remove('hidden');
             infoBar.classList.add('hidden');
-            console.log('[PAB Popup] No data found in storage');
+            debugLog('[PAB Popup] No data found in storage');
             return;
         }
         
@@ -543,7 +548,7 @@ function loadData() {
         if (timestamp) {
             timestamp.textContent = `Loaded: ${new Date().toLocaleTimeString('vi-VN')}`;
         }
-        console.log('[PAB Popup] Data loaded successfully, students:', data.total_students);
+        debugLog('[PAB Popup] Data loaded successfully, students:', data.total_students);
     });
 }
 
@@ -555,22 +560,21 @@ function clearData() {
         currentData = null;
         
         const timestamp = document.getElementById('timestamp');
-        timestamp.textContent = `Đã xóa dữ liệu`;
+        timestamp.textContent = 'Data cleared';
     });
 }
 
 function exportToExcel() {
-    console.log('[PAB Popup] exportToExcel called, currentData:', currentData ? 'exists' : 'null');
-    
-    if (!currentData || !currentData.students || currentData.students.length === 0) {
-        return;
-    }
+    // Note: This only checks if popup has loaded data before.
+    // The actual export extracts fresh data from the page via content script.
+    debugLog('[PAB Popup] exportToExcel called, currentData:', currentData ? 'exists' : 'null');
 
     chrome.tabs.query({ active: true, currentWindow: true }, async (tabs) => {
         const tab = tabs[0];
-        console.log('[PAB Popup] exportToExcel - tab:', tab?.id, 'URL:', tab?.url);
+        debugLog('[PAB Popup] exportToExcel - tab:', tab?.id, 'URL:', tab?.url);
         
         if (!tab || !tab.id) {
+            debugError('[PAB Popup] exportToExcel cancelled - no active tab');
             return;
         }
 
@@ -579,7 +583,7 @@ function exportToExcel() {
             return new Promise((resolve) => {
                 chrome.tabs.sendMessage(tabId, message, (response) => {
                     if (chrome.runtime.lastError) {
-                        console.log('[PAB Popup] sendMessage error:', chrome.runtime.lastError.message);
+                        debugLog('[PAB Popup] sendMessage error:', chrome.runtime.lastError.message);
                         resolve(null);
                     } else {
                         resolve(response);
@@ -596,10 +600,10 @@ function exportToExcel() {
                     files: ['src/utils/xlsx-js-style.full.min.js', 'src/content/content.js']
                 }, (results) => {
                     if (chrome.runtime.lastError) {
-                        console.error('[PAB Popup] Script injection error:', chrome.runtime.lastError.message);
+                        debugError('[PAB Popup] Script injection error:', chrome.runtime.lastError.message);
                         reject(chrome.runtime.lastError);
                     } else {
-                        console.log('[PAB Popup] Script injected successfully');
+                        debugLog('[PAB Popup] Script injected successfully');
                         resolve(results);
                     }
                 });
@@ -611,13 +615,13 @@ function exportToExcel() {
         
         // If no response (content script not loaded), inject it
         if (!result) {
-            console.log('[PAB Popup] Content script not loaded, injecting...');
+            debugLog('[PAB Popup] Content script not loaded, injecting...');
             await injectContentScript(tab.id);
             
             // Retry sending message after injection
             result = await sendMessageToTab(tab.id, { action: 'exportToExcel' });
         }
         
-        console.log('[PAB Popup] exportToExcel result:', result);
+        debugLog('[PAB Popup] exportToExcel result:', result);
     });
 }
