@@ -122,28 +122,31 @@ const LOAD_FULL_DATA_DEBOUNCE_MS = 2000;
 // EXPORT
 // ============================================
 
-module.exports = {
-    // Regex
-    NAME_ID_REGEX,
+// Export for module use (Node.js / testing)
+if (typeof module !== 'undefined' && module.exports) {
+    module.exports = {
+        // Regex
+        NAME_ID_REGEX,
 
-    // Fields
-    STUDENT_FIELDS,
-    STUDENT_LABELS,
+        // Fields
+        STUDENT_FIELDS,
+        STUDENT_LABELS,
 
-    // Colors
-    STAGE_COLORS,
-    COURSE_COLORS,
+        // Colors
+        STAGE_COLORS,
+        COURSE_COLORS,
 
-    // CSS Classes
-    CSS_CLASSES,
+        // CSS Classes
+        CSS_CLASSES,
 
-    // ARIA Labels
-    ARIA_LABELS,
+        // ARIA Labels
+        ARIA_LABELS,
 
-    // Load Full Data
-    LOAD_FULL_DATA_SELECTORS,
-    LOAD_FULL_DATA_TIMEOUT,
-    LOAD_FULL_DATA_POLL_INTERVAL,
-    LOADING_INDICATORS,
-    LOAD_FULL_DATA_DEBOUNCE_MS,
-};
+        // Load Full Data
+        LOAD_FULL_DATA_SELECTORS,
+        LOAD_FULL_DATA_TIMEOUT,
+        LOAD_FULL_DATA_POLL_INTERVAL,
+        LOADING_INDICATORS,
+        LOAD_FULL_DATA_DEBOUNCE_MS,
+    };
+}

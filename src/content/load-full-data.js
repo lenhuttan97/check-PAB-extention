@@ -1,6 +1,11 @@
 (function() {
 'use strict';
 
+// Debug helpers (defined locally since this loads before content.js)
+const _DEBUG = true;
+function _debugLog(...args) { if (_DEBUG) console.log(...args); }
+function _debugError(...args) { if (_DEBUG) console.error(...args); }
+
 // ============================================
 // LOAD FULL DATA - TASK-0003
 // ============================================
@@ -96,12 +101,12 @@ async function clickLoadFullData() {
 
     const now = Date.now();
     if (now - lastLoadFullDataClick < 2000) {
-        debugLog(`${prefix} Debounced — too soon since last click`);
+        _debugLog(`${prefix} Debounced — too soon since last click`);
         return { success: true, clicked: false, studentCountBefore: 0, studentCountAfter: 0, reason: 'debounced' };
     }
 
     if (loadFullDataInProgress) {
-        debugLog(`${prefix} Already in progress, skipping`);
+        _debugLog(`${prefix} Already in progress, skipping`);
         return { success: true, clicked: false, studentCountBefore: 0, studentCountAfter: 0, reason: 'in_progress' };
     }
 
@@ -110,48 +115,48 @@ async function clickLoadFullData() {
 
     try {
         const studentCountBefore = document.querySelectorAll('.studentSeparator').length;
-        debugLog(`${prefix} Students before click: ${studentCountBefore}`);
+        _debugLog(`${prefix} Students before click: ${studentCountBefore}`);
 
         const element = findLoadFullDataElement();
 
         if (!element) {
-            debugLog(`${prefix} Load full data button not found — page may already show all students`);
+            _debugLog(`${prefix} Load full data button not found — page may already show all students`);
             return { success: true, clicked: false, studentCountBefore, studentCountAfter: studentCountBefore, reason: 'not_found' };
         }
 
         if (!isElementVisible(element)) {
-            debugLog(`${prefix} Element found but not visible, waiting up to 5s...`);
+            _debugLog(`${prefix} Element found but not visible, waiting up to 5s...`);
             const becameVisible = await waitForElementVisible(element, 5000);
             if (!becameVisible) {
-                debugLog(`${prefix} Element never became visible — skipping click`);
+                _debugLog(`${prefix} Element never became visible — skipping click`);
                 return { success: true, clicked: false, studentCountBefore, studentCountAfter: studentCountBefore, reason: 'not_visible' };
             }
         }
 
         if (element.disabled || element.getAttribute('aria-disabled') === 'true') {
-            debugLog(`${prefix} Element is disabled, waiting up to 5s...`);
+            _debugLog(`${prefix} Element is disabled, waiting up to 5s...`);
             const becameEnabled = await waitForElementEnabled(element, 5000);
             if (!becameEnabled) {
-                debugLog(`${prefix} Element never became enabled — skipping click`);
+                _debugLog(`${prefix} Element never became enabled — skipping click`);
                 return { success: true, clicked: false, studentCountBefore, studentCountAfter: studentCountBefore, reason: 'disabled' };
             }
         }
 
-        debugLog(`${prefix} Clicking load full data button`);
+        _debugLog(`${prefix} Clicking load full data button`);
         element.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
 
         const loadResult = await waitForDataLoad(studentCountBefore, 10000);
-        debugLog(`${prefix} Students after click: ${loadResult.studentCountAfter}`);
+        _debugLog(`${prefix} Students after click: ${loadResult.studentCountAfter}`);
 
         if (loadResult.studentCountAfter <= studentCountBefore) {
-            debugLog(`${prefix} Student count did not increase — data may already be full`);
+            _debugLog(`${prefix} Student count did not increase — data may already be full`);
             return { success: true, clicked: true, ...loadResult, reason: 'no_change' };
         }
 
         return { success: true, clicked: true, ...loadResult };
 
     } catch (error) {
-        debugError(`${prefix} Error:`, error.message);
+        _debugError(`${prefix} Error:`, error.message);
         return { success: false, clicked: false, studentCountBefore: 0, studentCountAfter: 0, error: error.message };
     } finally {
         loadFullDataInProgress = false;
