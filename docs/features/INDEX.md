@@ -13,6 +13,7 @@
 - **Status**: pending
 - **Priority**: high
 - **Document**: [FT-0001-extension-mode-settings.md](FT-0001-extension-mode-settings.md)
+- **Includes**: Complete workflow (Input List → Scrape → Export), TASK-0005, TASK-0006
 
 ## Notes
 - Features are organized by ID with FT- prefix
