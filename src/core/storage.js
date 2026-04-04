@@ -75,7 +75,55 @@ function hasData() {
     });
 }
 
-// Export for use in other modules
+// ============================================
+// CONTENT SCRIPT HELPERS (exposed globally)
+// ============================================
+
+/**
+ * Extract data and save to storage (used by content script)
+ * Reuses saveData() internally — just adds extractAllData() call
+ */
+function saveDataToStorage() {
+    const data = extractAllData();
+    saveData(data).catch((err) => {
+        if (typeof debugError === 'function') debugError('Storage error:', err);
+    });
+    return data;
+}
+
+/**
+ * Clear stored data (used by content script)
+ * Reuses clearData() internally
+ */
+function clearStoredData() {
+    clearData().catch((err) => {
+        if (typeof debugError === 'function') debugError('Clear storage error:', err);
+    });
+}
+
+// Expose functions globally for content script use
+if (typeof window !== 'undefined') {
+    window.saveDataToStorage = saveDataToStorage;
+    window.clearStoredData = clearStoredData;
+}
+
+/**
+ * Clear stored data (used by content script)
+ * Reuses clearData() internally — just adapts callback style
+ */
+function clearStoredData() {
+    clearData().catch((err) => {
+        if (typeof debugError === 'function') debugError('Clear storage error:', err);
+    });
+}
+
+// Expose functions globally for content script use
+if (typeof window !== 'undefined') {
+    window.saveDataToStorage = saveDataToStorage;
+    window.clearStoredData = clearStoredData;
+}
+
+// Export for module use
 if (typeof module !== 'undefined' && module.exports) {
     module.exports = {
         STORAGE_KEY,
@@ -83,5 +131,7 @@ if (typeof module !== 'undefined' && module.exports) {
         loadData,
         clearData,
         hasData,
+        saveDataToStorage,
+        clearStoredData,
     };
 }

@@ -64,7 +64,7 @@ function buildSchema(students) {
  */
 function getCourseColLabels(assessments) {
     if (!assessments || assessments.length === 0) return ['Total'];
-    if (assessments.length === 1) return ['Total'];
+    // FIX #13: Include single assessment
     return ['Total', ...assessments.map(a => a.assessment_code)];
 }
 

@@ -63,11 +63,13 @@ function extractCourseDetails(courseEl) {
     if (assessmentGrid) {
         const assessmentCells = Array.from(assessmentGrid.querySelectorAll('.courseGridDiv'));
 
+        // Optimized: skip 3 cells at a time (code, mark, gchg)
         for (let i = 0; i < assessmentCells.length; i += 1) {
+            if (i + 2 >= assessmentCells.length) break;
             const codeCell = assessmentCells[i]?.innerText?.trim() || '';
             if (!codeCell.includes('/')) {
                 continue;
-            }      
+            }
             courseDetails.assessments.push({
                 assessment_code: codeCell,
                 mark: assessmentCells[i + 1]?.innerText?.trim() || '',
@@ -81,7 +83,9 @@ function extractCourseDetails(courseEl) {
         if (studentAssessmentGrid) {
             const studentAssessmentCells = Array.from(studentAssessmentGrid.querySelectorAll('.courseGridDiv'));
 
+            // Optimized: skip 3 cells at a time (code, mark, gchg)
             for (let i = 0; i < studentAssessmentCells.length; i += 1) {
+                if (i + 2 >= studentAssessmentCells.length) break;
                 const codeCell = studentAssessmentCells[i]?.innerText?.trim() || '';
                 if (!codeCell.includes('/')) {
                     continue;

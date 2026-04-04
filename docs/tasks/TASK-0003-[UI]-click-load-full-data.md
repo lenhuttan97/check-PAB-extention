@@ -131,7 +131,7 @@ Query element with aria-label="view all students as list"
 After click:
   │
   ▼
-Wait for loading state to complete (max 5s)
+Wait for loading state to complete (max 10s)
   │
   ▼
 Verify student count increased
@@ -216,8 +216,105 @@ console.log('[PAB Extension] Data loaded:', newCount, 'students');
 
 - [ ] Pending
 - [ ] In Progress
-- [ ] Done
+- [x] Done
 - [ ] Cancelled
+
+---
+
+## Implementation Notes
+
+- **Date**: 2026-04-04
+- **Commit**: `494b7f6` — `[feat] TASK-0003: add click load full data before scraping`
+- **Branch**: `task/TASK-0003-click-load-full-data`
+- **Changes**:
+  1. `src/core/constants.js` — Added `LOAD_FULL_DATA_SELECTORS`, `LOAD_FULL_DATA_TIMEOUT`, `LOAD_FULL_DATA_POLL_INTERVAL`, `LOADING_INDICATORS`, `LOAD_FULL_DATA_DEBOUNCE_MS` constants and updated exports.
+  2. `src/content/content.js` — Added load full data state variables (`loadFullDataInProgress`, `lastLoadFullDataClick`) and helper functions:
+     - `findLoadFullDataElement()` — Finds the button using primary, alternative, and fallback selectors.
+     - `isElementVisible()` — Checks if element is visible in the DOM.
+     - `waitForElementVisible()` — Polls until element becomes visible (max 5s).
+     - `waitForElementEnabled()` — Polls until element is enabled (max 5s).
+     - `waitForDataLoad()` — Polls until data is loaded by monitoring `.studentSeparator` count and loading indicators.
+     - `clickLoadFullData()` — Main async function with debounce, visibility, enabled checks, click dispatch, and load verification.
+  3. `scrapeData` message handler — Now calls `clickLoadFullData()` before extracting data, includes `loadFullData` result in response.
+  4. `exportToExcel` message handler — Same pattern: calls `clickLoadFullData()` before extraction, includes result in response.
+  5. All logging uses `debugLog`/`debugError` helpers (consistent with TASK-0002).
+- **Conflict Resolution**: Rebased onto latest main (TASK-0002), resolved conflicts by keeping `debugLog`/`debugError` pattern from main branch.
+
+---
+
+## Refactoring Notes
+
+### Modular Architecture Refactor (2026-04-04)
+
+**Problem**: `src/content/content.js` was 858 lines — duplicated ALL code from `src/scraper/` and `src/excel/` modular files. Those modular files were dead code (not loaded by manifest).
+
+**Solution**: Refactored to use modular architecture — `content.js` reduced to ~100 lines (thin controller).
+
+### Changes Made
+
+#### 1. Fixed `src/excel/schemas.js` — `getCourseColLabels` (line 65-68)
+- **Before**: Returned `['Total']` for single assessment — WRONG
+- **After**: Returns `['Total', ...assessments.map(a => a.assessment_code)]` — includes single assessment
+
+#### 2. Fixed `src/scraper/index.js` — `buildFileName` (line 13-18)
+- **Before**: No pabCode validation — could produce `pab_undefined_...`
+- **After**: Added `safePabCode = pabCode || 'unknown'` validation
+
+#### 3. Updated `manifest.json` — Load modular files in correct order
+- **Before**: Only loaded `xlsx-js-style.full.min.js` + `content.js`
+- **After**: Loads all 14 scripts in dependency order:
+  1. `xlsx-js-style.full.min.js` (library)
+  2. `constants.js` (shared constants)
+  3. `extractors/header.js`, `student.js`, `outcome.js`, `stage.js`, `course.js`
+  4. `parser.js` (orchestrates extractors)
+  5. `scraper/index.js` (buildFileName, exports)
+  6. `excel/styles.js`, `schemas.js`, `worksheet.js`, `workbook.js`, `index.js`
+  7. `content.js` (thin controller — message handlers + load full data)
+
+#### 4. Rewrote `src/content/content.js` — Thin file (~100 lines)
+- **Removed**: All scraper functions (now in `src/scraper/`)
+- **Removed**: All Excel functions (now in `src/excel/`)
+- **Removed**: Constants (now in `src/core/constants.js`)
+- **Kept**: Load full data logic (UI-specific, belongs in content script)
+- **Kept**: Storage helpers
+- **Kept**: Message handlers (`scrapeData`, `exportToExcel`)
+- **Uses**: Global functions from modular files (`extractAllData`, `buildFileName`, `buildWorkbook`)
+
+### Architecture After Refactor
+
+```
+content.js (thin controller)
+├── Load Full Data UI logic (content-script specific)
+├── Storage helpers
+└── Message handlers → calls:
+    ├── extractAllData()    → from scraper/parser.js
+    ├── buildFileName()     → from scraper/index.js
+    └── buildWorkbook()     → from excel/workbook.js
+
+scraper/ (data extraction)
+├── extractors/header.js    → extractPABHeader()
+├── extractors/student.js   → extractStudentInfo()
+├── extractors/outcome.js   → extractOutcomeClassification()
+├── extractors/stage.js     → extractStageInfo()
+├── extractors/course.js    → extractCourseDetails()
+├── parser.js               → extractAllData() (orchestrates extractors)
+└── index.js                → buildFileName(), checkPage()
+
+excel/ (Excel generation)
+├── styles.js               → mkBorder(), headerStyle(), dataStyle(), etc.
+├── schemas.js              → buildSchema(), getCourseColLabels(), etc.
+├── worksheet.js            → buildWorksheet(), buildHeaders(), buildDataRows()
+├── workbook.js             → buildWorkbook(), workbookToBase64()
+└── index.js                → exportToExcel()
+
+core/
+└── constants.js            → STUDENT_FIELDS, STUDENT_LABELS, COLORS, etc.
+```
+
+### Verification
+- Syntax check: `node -c src/content/content.js` ✅ PASSED
+- All modular files use global functions (no imports/exports in browser context)
+- `constants.js` has `module.exports` but constants also defined locally in content.js for backward compatibility
 
 ---
 

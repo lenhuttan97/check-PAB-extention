@@ -40,7 +40,24 @@
   "content_scripts": [
     {
       "matches": ["https://*.ac.uk/*"],
-      "js": ["src/utils/xlsx-js-style.full.min.js", "src/content/content.js"],
+      "js": [
+        "src/utils/xlsx-js-style.full.min.js",
+        "src/core/constants.js",
+        "src/scraper/extractors/header.js",
+        "src/scraper/extractors/student.js",
+        "src/scraper/extractors/outcome.js",
+        "src/scraper/extractors/stage.js",
+        "src/scraper/extractors/course.js",
+        "src/scraper/parser.js",
+        "src/scraper/index.js",
+        "src/excel/styles.js",
+        "src/excel/schemas.js",
+        "src/excel/worksheet.js",
+        "src/excel/workbook.js",
+        "src/excel/index.js",
+        "src/content/load-full-data.js",
+        "src/content/content.js"
+      ],
       "run_at": "document_idle"
     }
   ]

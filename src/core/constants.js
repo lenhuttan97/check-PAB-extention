@@ -88,24 +88,62 @@ const ARIA_LABELS = {
 };
 
 // ============================================
+// LOAD FULL DATA SELECTORS
+// ============================================
+
+/** Selectors for the "view all students as list" button */
+const LOAD_FULL_DATA_SELECTORS = {
+    PRIMARY: '[aria-label="view all students as list"]',
+    ALTERNATIVE: '[title="list all students"]',
+    FALLBACKS: [
+        'a[href*="list"]',
+        'button[onclick*="list"]',
+    ],
+};
+
+/** Timeout for waiting for data load (ms) */
+const LOAD_FULL_DATA_TIMEOUT = 10000;
+
+/** Poll interval for checking load state (ms) */
+const LOAD_FULL_DATA_POLL_INTERVAL = 500;
+
+/** Loading indicator selectors */
+const LOADING_INDICATORS = [
+    '.loading',
+    '.spinner',
+    '[aria-busy="true"]',
+    '[role="progressbar"]',
+];
+
+/** Debounce interval for load full data clicks (ms) */
+const LOAD_FULL_DATA_DEBOUNCE_MS = 2000;
+
+// ============================================
 // EXPORT
 // ============================================
 
 module.exports = {
     // Regex
     NAME_ID_REGEX,
-    
+
     // Fields
     STUDENT_FIELDS,
     STUDENT_LABELS,
-    
+
     // Colors
     STAGE_COLORS,
     COURSE_COLORS,
-    
+
     // CSS Classes
     CSS_CLASSES,
-    
+
     // ARIA Labels
     ARIA_LABELS,
+
+    // Load Full Data
+    LOAD_FULL_DATA_SELECTORS,
+    LOAD_FULL_DATA_TIMEOUT,
+    LOAD_FULL_DATA_POLL_INTERVAL,
+    LOADING_INDICATORS,
+    LOAD_FULL_DATA_DEBOUNCE_MS,
 };
