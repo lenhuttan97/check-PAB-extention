@@ -33,6 +33,7 @@ function extractCourseDetails(courseEl) {
         crn: null,
         mark: null,
         grade: null,
+        course_type: null,
         assessments: []
     };
 
@@ -43,7 +44,7 @@ function extractCourseDetails(courseEl) {
         if (cells.length >= 3) {
             courseDetails.crn = cells[0]?.innerText?.trim() || '';
             courseDetails.mark = cells[1]?.innerText?.trim() || '';
-            courseDetails.grade = cells[2]?.innerText?.trim() || '';
+            courseDetails.course_type = cells[2]?.innerText?.trim() || '';
         }
     } else {
         // Try noPabGrid as fallback
@@ -53,7 +54,7 @@ function extractCourseDetails(courseEl) {
             if (cells.length >= 3) {
                 courseDetails.crn = cells[0]?.innerText?.trim() || '';
                 courseDetails.mark = cells[1]?.innerText?.trim() || '';
-                courseDetails.grade = cells[2]?.innerText?.trim() || '';
+                courseDetails.course_type = cells[2]?.innerText?.trim() || '';
             }
         }
     }

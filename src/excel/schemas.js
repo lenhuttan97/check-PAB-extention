@@ -63,9 +63,9 @@ function buildSchema(students) {
  * @returns {Array} Array of column labels
  */
 function getCourseColLabels(assessments) {
-    if (!assessments || assessments.length === 0) return ['Total'];
+    if (!assessments || assessments.length === 0) return ['Type', 'Total'];
     // FIX #13: Include single assessment
-    return ['Total', ...assessments.map(a => a.assessment_code)];
+    return ['Type', 'Total', ...assessments.map(a => a.assessment_code)];
 }
 
 /**
