@@ -131,7 +131,7 @@ Query element with aria-label="view all students as list"
 After click:
   │
   ▼
-Wait for loading state to complete (max 5s)
+Wait for loading state to complete (max 10s)
   │
   ▼
 Verify student count increased
@@ -215,9 +215,27 @@ console.log('[PAB Extension] Data loaded:', newCount, 'students');
 ## Status
 
 - [ ] Pending
-- [ ] In Progress
+- [x] In Progress
 - [ ] Done
 - [ ] Cancelled
+
+---
+
+## Implementation Notes
+
+- **Date**: 2026-04-04
+- **Changes**:
+  1. `src/core/constants.js` — Added `LOAD_FULL_DATA_SELECTORS`, `LOAD_FULL_DATA_TIMEOUT`, `LOAD_FULL_DATA_POLL_INTERVAL`, `LOADING_INDICATORS`, `LOAD_FULL_DATA_DEBOUNCE_MS` constants and updated exports.
+  2. `src/content/content.js` — Added load full data state variables (`loadFullDataInProgress`, `lastLoadFullDataClick`) and helper functions:
+     - `findLoadFullDataElement()` — Finds the button using primary, alternative, and fallback selectors.
+     - `isElementVisible()` — Checks if element is visible in the DOM.
+     - `waitForElementVisible()` — Polls until element becomes visible (max 5s).
+     - `waitForElementEnabled()` — Polls until element is enabled (max 5s).
+     - `waitForDataLoad()` — Polls until data is loaded by monitoring `.studentSeparator` count and loading indicators.
+     - `clickLoadFullData()` — Main async function with debounce, visibility, enabled checks, click dispatch, and load verification.
+  3. `scrapeData` message handler — Now calls `clickLoadFullData()` before extracting data, includes `loadFullData` result in response.
+  4. `exportToExcel` message handler — Same pattern: calls `clickLoadFullData()` before extraction, includes result in response.
+- **Note**: Used `console.log`/`console.error` instead of `debugLog`/`debugError` since those functions don't exist in the codebase.
 
 ---
 
